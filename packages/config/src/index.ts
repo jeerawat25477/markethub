@@ -27,6 +27,11 @@ export const AuthEnv = T.Object({
   /** Public origin of the site; the API is served under it at /api (same-origin). */
   APP_URL: T.String({ default: "http://localhost:3000", pattern: "^https?://" }),
   BETTER_AUTH_SECRET: T.String({ minLength: 32 }),
+  /**
+   * Comma-separated CIDRs of proxies in front of the API (Next, Traefik). The client IP
+   * for rate limiting is the right-most x-forwarded-for entry outside these ranges.
+   */
+  AUTH_TRUSTED_PROXIES: T.String({ default: "127.0.0.1/32,::1/128" }),
 });
 
 export const MailEnv = T.Object({

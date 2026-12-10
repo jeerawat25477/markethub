@@ -80,3 +80,41 @@
   - ข้อมูลใช้ data cache ของ fetch: home/PDP/category `revalidate: 60`, categories 300 และ search `no-store`
   - หน้า PDP และ category **ไม่มี `loading.tsx`** เพราะถ้า stream ก่อน status จะเป็น 200 แม้เรียก `notFound()` (ดู docs `loading.md#status-codes`) ส่วน `/search` มี skeleton เพราะไม่เคย 404
 - **ยังไม่เปิด `cacheComponents`** (โปรเจกต์ใช้ caching model เดิมตั้งแต่ Phase 0) ถ้าจะเปิดต้องเขียน ADR ใหม่
+
+## ADR-015 · 2026-12-10 · ปรับ roadmap ให้ครบตาม Master Prompt
+- **บริบท:** ผู้ใช้ให้ตรวจ roadmap กับ Master Prompt หลังจบ Phase 1 แล้วพบจุดที่ไม่มี Phase รองรับหรืออยู่ผิดลำดับ
+- **ตัดสินใจ (ผู้ใช้อนุมัติ):**
+  - Phase 2 เพิ่ม หน้าช่วยเหลือ, เวลา UTC ของตาราง auth และ ER Diagram (`docs/er-diagram.md`)
+  - Phase 3 เพิ่ม buy box (จำนวน + Add to Cart + Wishlist), cart badge และสรุปยอด
+  - Phase 4 ย้าย `refunds` และ `audit_logs` มาไว้ที่นี่, เพิ่ม `shipping_methods` (เลือกต่อร้าน), movement ตั้งต้นของสต็อก, Buy Now และลิงก์ Orders
+  - Phase 5 เพิ่ม จัดการข้อมูลร้าน และช่องใส่คูปองใน cart/checkout
+  - Phase 6 เพิ่มหน้ายอดเงินของผู้ขาย · Phase 8 เพิ่มการทดสอบกับ R2 จริง
+- **ผล:** ก่อนเริ่มแต่ละ Phase ให้ตรวจข้อใน Master Prompt ที่เกี่ยวข้องอีกครั้ง
+
+## ADR-016 · 2026-12-10 · ต้องยืนยันอีเมลก่อน login
+- **บริบท:** Master Prompt §5.6 ให้มียืนยันอีเมล และผู้ใช้เลือก "ต้องยืนยันก่อน login" ตอนวางแผน Phase 2
+- **ตัดสินใจ:** Better Auth `requireEmailVerification` + `sendOnSignUp`/`sendOnSignIn` + `autoSignInAfterVerification` ลิงก์อายุ 1 ชม. (`LINK_TTL_SECONDS`) อีเมลส่งผ่าน outbox → worker (ไม่ส่งตรงจาก request) ภาษาตาม `user.locale` และ reset password ยกเลิกทุก session (`revokeSessionsOnPasswordReset`)
+- **ผล:** สมัครแล้วยังไม่มี session จนกว่าจะกดลิงก์ test ที่ต้องการ user ที่ login แล้วใช้ `createVerifiedUser()` (E2E) หรืออ่านลิงก์จาก `outbox_events` (integration) ฟอร์ม sign-in ไม่ส่ง `callbackURL` เพราะ client ของ Better Auth จะ navigate ไปที่นั่นเองหลัง login
+
+## ADR-017 · 2026-12-10 · ข้อมูลเขตปกครองไทยจาก kongvut/thai-province-data
+- **บริบท:** ที่อยู่ต้องเลือกตำบล/อำเภอ/จังหวัดจากรายการ และเติมรหัสไปรษณีย์ให้ (ผู้ใช้เลือก)
+- **ตัดสินใจ:** ใช้ `kongvut/thai-province-data` (MIT, ข้อมูลจากกรมการปกครอง/ไปรษณีย์ไทย) `formats/json` v3 commit `5c6c108` บีบเป็น `packages/db/src/geo/thai-geo.json` (~690 KB, 77/930/7,436) เก็บ license และวิธีอัปเดตใน `src/geo/README.md` นำเข้าแบบ upsert (`bun run db:seed:geo`, เรียกจาก `db:seed` ด้วย) ค้นหาด้วย ILIKE บน `search_text` + trigram (แนวเดียวกับ ADR-012)
+- **ผล:** API ตรวจว่ารหัสไปรษณีย์ตรงกับตำบลเสมอ (422 `postal_code_mismatch`) ข้อมูลไม่อัปเดตเอง ถ้าเขตปกครองเปลี่ยนต้อง rebuild ตาม README
+
+## ADR-018 · 2026-12-10 · สิทธิ์แบบ role → permission
+- **ตัดสินใจ:** `packages/auth/src/permissions.ts` map role (customer/seller/admin) → permission (`account:manage`, `store:manage`, `catalog:manage`, `orders:read:any`, `users:manage`, `sellers:approve`, `settings:manage`, `queues:manage`) และ `can(user, permission)` คืน false เสมอเมื่อถูก ban role เก็บใน `user.role` ผ่าน plugin admin ของ Better Auth (`defaultRole: customer`)
+- **ใช้:** route ใน Elysia ใส่ `{ auth: true }` (401) หรือ `{ permission: "…" }` (401/403) ทั้งสองตั้ง `cache-control: private, no-store` ห้ามเช็ค role ตรง ๆ ใน route ให้เพิ่ม permission ใน map แทน
+
+## ADR-019 · 2026-12-10 · Header อ่าน session ฝั่ง client
+- **บริบท:** ถ้า header อ่าน cookie ฝั่ง server ทุกหน้าจะกลายเป็น dynamic ต่อผู้ใช้ และ cache หน้า catalog (ADR-014) ไม่ได้
+- **ตัดสินใจ:** `AccountMenu` ใช้ `useSession` ของ Better Auth ใน browser HTML ของหน้าสาธารณะเหมือนกันทุกคน ส่วนหน้า `/account/*` อ่าน session ฝั่ง server (`requireMe`) และ redirect ไป `/sign-in?next=…`
+- **ผล:** ชื่อใน header ขึ้นหลัง hydrate เล็กน้อย (มี placeholder กันกระตุก) `proxy.ts` ใส่ `Cache-Control: private, no-store` ให้หน้า account/auth/cart/checkout (ตรวจแล้วใน production build; `next dev` เขียนทับเป็น `no-cache` เอง)
+
+## ADR-020 · 2026-12-10 · เวลาใน DB เป็น UTC
+- **บริบท:** Master Prompt ให้เก็บเวลาเป็น UTC แต่ Better Auth CLI generate คอลัมน์เป็น `timestamp` (ไม่มี tz) และไฟล์นั้นห้ามแก้มือ
+- **ตัดสินใจ:** ตั้ง `TimeZone=UTC` ที่ connection ของ postgres-js (`packages/db/src/index.ts`) ตารางของเราเองใช้ `timestamptz` ผ่าน `schema/columns.ts` integration test เช็ค `current_setting('TimeZone')`
+- **ผล:** ถ้ามี client อื่นต่อ DB (เช่น psql, BI) ต้องตั้ง UTC เองเวลาอ่านตาราง auth
+
+## ADR-021 · 2026-12-10 · Rate limit ของ auth และ proxy ที่เชื่อถือ
+- **ตัดสินใจ:** Better Auth `rateLimit` เปิดเสมอ เก็บใน DB (`rate_limit`, ใช้ได้หลาย instance) ใช้กฎตั้งต้น (sign-in/up 3 ครั้ง/10 วิ, reset/verify 3 ครั้ง/60 วิ ต่อ IP) IP มาจาก `x-forwarded-for` โดยอ่านจากขวาและข้าม proxy ใน `AUTH_TRUSTED_PROXIES` (CIDR; dev = loopback, Docker เพิ่ม `172.16.0.0/12`)
+- **ผล:** production ต้องตั้ง `AUTH_TRUSTED_PROXIES` ให้ตรงกับ proxy จริง (Coolify/Traefik) ไม่งั้นทุกคนจะได้ IP เดียวกันแล้วโดน limit รวม test ใช้ IP สุ่มต่อ client

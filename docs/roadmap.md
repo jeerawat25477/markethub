@@ -10,8 +10,8 @@
 | Pre | Scaffold monorepo + ทดสอบ stack บน Bun | ✅ เสร็จ |
 | 0 | ปรับโครงสร้าง + infra (ข้อ 2.3) | ✅ เสร็จ |
 | 1 | Catalog + หน้าร้าน | ✅ เสร็จ |
-| 2 | Auth + บัญชีผู้ใช้ | ⬜ ถัดไป |
-| 3 | ตะกร้า + Wishlist | ⬜ |
+| 2 | Auth + บัญชีผู้ใช้ | ✅ เสร็จ |
+| 3 | ตะกร้า + Wishlist | ⬜ ถัดไป |
 | 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ⬜ |
 | 5 | Seller Center | ⬜ |
 | 6 | หลังการขาย + Ledger | ⬜ |
@@ -63,7 +63,7 @@
   - แก้ `products.price numeric` ที่มีอยู่ ให้เป็นราคาระดับ variant หน่วยสตางค์
 - Seed: ร้านตัวอย่าง 3 ร้าน, สินค้า ~60 ชิ้นพร้อม variant, รูป placeholder ที่ใช้ได้ถูกลิขสิทธิ์ และหมวดหมู่ภาษาไทย/อังกฤษ
 - ค้นหา: ใช้ `pg_trgm` + GIN index บนชื่อ/SKU/แบรนด์ เพราะ `tsvector` ตัดคำไทยไม่ได้ (บันทึกข้อจำกัดนี้ไว้), autocomplete, เก็บ filter/sort/pagination ใน URL และทดสอบด้วยคำค้นไทยจริง
-- UI: Header สีเข้ม + ช่องค้นหาใหญ่ + cart badge, Mega menu, Homepage (hero, หมวดหมู่, สินค้าแนะนำ/ใหม่, Flash deals แบบนับถอยหลัง), Listing + filter drawer บนมือถือ, PDP (gallery + zoom, เลือก variant, buy box, spec table, breadcrumb, JSON-LD), Recently viewed (localStorage) และมี skeleton/empty/error state ครบ
+- UI: Header สีเข้ม + ช่องค้นหาใหญ่ (cart badge ย้ายไป Phase 3 เพราะห้ามมีปุ่มที่ไม่ทำงาน), Mega menu, Homepage (hero, หมวดหมู่, สินค้าแนะนำ/ใหม่, Flash deals แบบนับถอยหลัง), Listing + filter drawer บนมือถือ, PDP (gallery + zoom, เลือก variant, buy box, spec table, breadcrumb, JSON-LD), Recently viewed (localStorage) และมี skeleton/empty/error state ครบ
 - **Done เมื่อ:** ค้นหา "เสื้อ" แล้วกรองราคาและเรียงได้ และเปิด PDP เลือก variant แล้วราคาและสต็อกเปลี่ยนตาม
 
 ## Phase 2: Auth และบัญชีผู้ใช้ (ข้อ 2.4) · ~2 วัน
@@ -71,16 +71,27 @@
 - ใช้ plugin `admin` สำหรับ role (customer/seller/admin) และสร้าง permission helper ใน `packages/auth`
 - `user_profiles`, `addresses` และหน้า Account (profile, สมุดที่อยู่)
 - ตั้ง middleware ให้หน้า account/cart/checkout เป็น `no-store` (ไม่ cache ข้ามผู้ใช้)
+- Header: เมนู Account (เข้าสู่ระบบ / ชื่อผู้ใช้ + ออกจากระบบ)
+- หน้าช่วยเหลือ (§5.1 Footer): วิธีสั่งซื้อ, การจัดส่ง, การคืนสินค้า, ติดต่อเรา เป็นเนื้อหาคงที่ใน `messages` ลิงก์จาก footer
+- เวลาเป็น UTC (§9): ตาราง Better Auth ที่ generate ใช้ `timestamp` ไม่มี timezone จึงต้องตรวจและกำหนด timezone ของ DB connection เป็น UTC ให้ชัด
+- เริ่ม **ER Diagram** (§9) ที่ `docs/er-diagram.md` (Mermaid) ครอบคลุมตารางที่มีแล้ว และอัปเดตทุก Phase ที่เพิ่ม schema
 - **Done เมื่อ:** E2E สมัคร → เปิดลิงก์ยืนยันใน Mailpit → login → เพิ่มที่อยู่ ผ่าน
 
 ## Phase 3: ตะกร้าและ Wishlist (ข้อ 2.4) · ~2 วัน
 - `carts`, `cart_items`, `wishlists`, `wishlist_items`
 - Guest cart ใช้ cookie id และ merge เข้าตะกร้าสมาชิกตอน login โดยใช้ unique `(cart_id, variant_id)` บวกจำนวนแทนการเพิ่มแถวซ้ำ
 - จัดกลุ่มตามร้าน, เพิ่ม/ลด/ลบ, ตรวจราคาและสต็อกล่าสุด แล้วแจ้งเมื่อราคาเปลี่ยนหรือของหมด
+- PDP buy box: ช่องจำนวน + ปุ่ม Add to Cart (แทนข้อความ "เร็ว ๆ นี้") และปุ่ม Wishlist
+- Header: cart badge ที่อัปเดตทันที
+- สรุปยอดในตะกร้า (ยอดสินค้า, ส่วนลดจาก flash deal) โดยคำนวณฝั่ง server ส่วนช่องใส่คูปองมาใน Phase 5
 - **Done เมื่อ:** guest ใส่ของ → login → ของอยู่ครบไม่ซ้ำ และ badge อัปเดตทันที
 
 ## Phase 4: Checkout, Inventory, Mock Payment และ Order (MVP เสร็จ) · ~4 วัน
-- Schema: `checkout_sessions`, `stock_reservations`, `inventory_movements`, `orders`, `seller_orders`, `order_items` (เก็บ snapshot ชื่อ/SKU/ราคา/ส่วนลด/ภาษี/ที่อยู่), `payments`, `payment_events`, `idempotency_keys`, `outbox_events`
+- Schema: `checkout_sessions`, `stock_reservations`, `inventory_movements`, `orders`, `seller_orders`, `order_items` (เก็บ snapshot ชื่อ/SKU/ราคา/ส่วนลด/ภาษี/ที่อยู่), `payments`, `payment_events`, `refunds` (ต้องมีตั้งแต่ Phase นี้เพราะใช้คืนเงินอัตโนมัติ), `idempotency_keys`, `shipping_methods` (`outbox_events` มีแล้วตั้งแต่ Phase 0)
+- สร้าง movement ตั้งต้น (`initial`) ให้สต็อกที่ seed ไว้ เพื่อให้ทุกยอดสต็อกมีประวัติย้อนหลัง
+- `audit_logs` + helper `audit()` ใน api เริ่มบันทึกตั้งแต่ Phase นี้ (เช่น refund อัตโนมัติ) ส่วนหน้าดูอยู่ Phase 7
+- Checkout: เลือก/เพิ่มที่อยู่ (จากสมุดที่อยู่ Phase 2), **เลือกวิธีจัดส่งต่อร้าน** (ค่าเริ่มต้นจาก seed เช่น ธรรมดา/ด่วน ซึ่ง Phase 7 แก้ได้), แสดงค่าส่งและ VAT แยกยอด
+- ปุ่ม **Buy Now** ใน PDP (ไป checkout ด้วยสินค้าชิ้นเดียว) และลิงก์ **Orders** ใน header
 - จองสต็อกแบบ atomic พร้อม TTL 15 นาที และ worker job ปลดการจองโดยตรวจสถานะและเวลาจาก DB ทุกครั้ง
 - สร้าง order แบบ idempotent ผ่าน header `Idempotency-Key` และกันการกดจ่ายซ้ำ
 - **Mock payment provider** (interface `PaymentProvider`): หน้าจำลองให้เลือก สำเร็จ/ล้มเหลว แล้วยิง webhook ที่มี signature เข้า api
@@ -98,27 +109,31 @@
 ---
 
 ## Phase 5: Seller Center · ~4 วัน
-- `seller_applications`, `store_members` และสมัครเป็นผู้ขายแล้วรอ admin อนุมัติ
+- `seller_applications`, `store_members` และสมัครเป็นผู้ขายแล้วรอ admin อนุมัติ (บันทึก `audit_logs`)
+- จัดการข้อมูลร้าน: ชื่อ, โลโก้, คำอธิบาย และนโยบายการจัดส่ง/คืนสินค้า
 - CRUD สินค้า/variant/SKU, อัปโหลดรูปผ่าน presigned URL ไป MinIO/R2 พร้อม worker ทำ thumbnail และปรับสต็อก (เขียน movement)
 - นำเข้า CSV ผ่าน worker พร้อมรายงาน error รายแถว
 - ดูออเดอร์เฉพาะร้านตัวเอง, แพ็ก + ใส่ tracking (`shipments`, `shipment_items`) และ `notifications` เมื่อมีออเดอร์ใหม่หรือสต็อกใกล้หมด
-- คูปองของร้าน (`coupons`, `coupon_redemptions`)
+- คูปองของร้าน (`coupons`, `coupon_redemptions`) และ**ช่องใส่คูปองในตะกร้า/checkout** ที่คำนวณตามลำดับในหลักการเรื่องเงิน
+- ทุก action ของ seller/admin ที่เปลี่ยนข้อมูลสำคัญ (ราคา, สต็อก, อนุมัติ) เขียน `audit_logs`
 
 ## Phase 6: หลังการขาย และ Ledger · ~3 วัน
 - ติดตามพัสดุ, ยืนยันรับสินค้า และรีวิวได้เฉพาะคนที่ซื้อจริง (`reviews`)
-- คืนสินค้า (`returns`, `return_items`) → `refunds` ผ่าน mock provider
+- คืนสินค้า (`returns`, `return_items`) → `refunds` (ตารางมีแล้วจาก Phase 4) ผ่าน mock provider
 - `seller_ledger_entries` แบบ append-only (ยอดขาย/ค่าธรรมเนียม/refund/payout) และรายงานกระทบยอด โดยไม่จำลองว่ามีการโอนเงินจริง
+- หน้าของผู้ขาย: ยอดขาย ค่าธรรมเนียม และยอดคงเหลือ (§6) จาก ledger
 
 ## Phase 7: Admin Dashboard · ~4 วัน
 - KPI ยอดขาย/ออเดอร์/ลูกค้า/สินค้า, อนุมัติหรือระงับ seller, จัดการ users/roles
 - จัดการหมวดหมู่/แบรนด์/attribute, อนุมัติสินค้า, banner และ homepage sections, คูปอง/โปรโมชัน
 - ดูออเดอร์/การชำระ/refund/คืนสินค้า, inventory movement และการจองสต็อก
-- ตั้งค่าค่าส่ง ภาษี และค่าธรรมเนียม, Export CSV
-- `audit_logs` สำหรับการเปลี่ยนข้อมูลสำคัญ, Queue health + failed jobs + retry ตามสิทธิ์
+- ตั้งค่าค่าส่ง (แก้ `shipping_methods` จาก Phase 4) ภาษี และค่าธรรมเนียม, Export CSV
+- หน้าดู `audit_logs` (ตารางเริ่มเขียนตั้งแต่ Phase 4), Queue health + failed jobs + retry ตามสิทธิ์
 
 ## Phase 8: Hardening และ Deploy · ~2 วัน
 - ตรวจ a11y (keyboard/focus/label), responsive, SEO metadata และ performance ของการค้นหา (EXPLAIN)
 - Rate limit การ login และ checkout, security headers
+- ทดสอบกับ **Cloudflare R2 จริง** (dev ใช้ RustFS) ทั้ง presigned upload, public URL และ CORS
 - Docker สำหรับ prod เป็น 3 image (web/api/worker) และรัน web+api ภายใต้ origin เดียว
 - CI: typecheck → lint → unit → E2E (Playwright ใน CI พร้อม service containers) → build → push GHCR → Coolify webhook
 
@@ -129,6 +144,9 @@
 - `apps/api/src/index.ts` → แบ่งเป็น `src/modules/<domain>/` (catalog, cart, checkout, orders, seller, admin)
 - `apps/web/next.config.ts` (rewrites), `apps/web/src/app/[locale]/…`, `apps/web/src/lib/auth-client.ts` (baseURL เป็น same-origin)
 - `packages/db/src/schema/*` แยกไฟล์ต่อ domain โดยเก็บ `auth.ts` ที่ generate ไว้แล้ว
+
+## ตรวจเทียบกับ Master Prompt
+ตรวจครั้งแรกเมื่อ 2026-12-10 (หลัง Phase 1) แล้วเพิ่มจุดที่ขาดเข้าแต่ละ Phase ข้างบน (ADR-015) ให้ตรวจซ้ำก่อนเริ่มแต่ละ Phase ว่าข้อใน Master Prompt ที่เกี่ยวข้องอยู่ในแผนของ Phase นั้นครบ
 
 ## การตรวจสอบ (ทุก Phase)
 ```

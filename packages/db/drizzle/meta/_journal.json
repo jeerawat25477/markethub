@@ -36,6 +36,20 @@
       "when": 1796894852420,
       "tag": "0004_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796898356884,
+      "tag": "0005_striped_jean_grey",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796898504838,
+      "tag": "0006_burly_vindicator",
+      "breakpoints": true
     }
   ]
 }

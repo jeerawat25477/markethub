@@ -10,6 +10,7 @@ const external = process.env.E2E_BASE_URL;
  */
 export default defineConfig({
   testDir: "./e2e",
+  globalTeardown: "./e2e/global-teardown.ts",
   fullyParallel: true,
   // `next dev` compiles each route on first hit and stalls under many parallel browsers
   workers: external ? undefined : 2,

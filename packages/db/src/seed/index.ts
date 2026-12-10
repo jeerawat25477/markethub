@@ -1,12 +1,13 @@
 /**
  * Development seed: `bun run db:seed`. Safe to re-run: it clears catalog tables
  * and rebuilds them, and overwrites the same image keys in storage.
- * Refuses to run in production.
+ * Refuses to run in production (load reference geo data there with `bun run db:seed:geo`).
  */
 import { inArray, like, sql } from "drizzle-orm";
 import { parseEnv, StorageEnv } from "@repo/config";
 import { createStorage } from "@repo/storage";
 import { client, db, schema } from "../index";
+import { importGeo } from "../geo/import";
 import { buildSearchText } from "../search";
 import {
   ATTRIBUTES,
@@ -244,6 +245,7 @@ async function main() {
   });
 
   console.log(`Seeded ${JSON.stringify(counts)} in ${Math.round(performance.now() - started)} ms`);
+  console.log(`Geo ${JSON.stringify(await importGeo(db))}`);
 }
 
 try {

@@ -1,9 +1,7 @@
-import { expect, test } from "@playwright/test";
+import { createVerifiedUser, expect, MAILPIT, PASSWORD, test, uniqueEmail } from "./helpers";
 
 /** Phase 0 (internship step 2.3): every service is wired up and works for real. */
 
-const MAILPIT = "http://localhost:8025";
-const uniqueEmail = (tag: string) => `e2e-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
 
 test("the site is Thai by default and every system check is healthy", async ({ page }) => {
   await page.goto("/status");
@@ -22,20 +20,20 @@ test("language switcher moves between Thai and English", async ({ page }) => {
   await expect(page.locator("html")).toHaveAttribute("lang", "th");
 });
 
-test("sign-up works through the same-origin /api rewrite", async ({ page }) => {
+test("sign-up and the session cookie work through the same-origin /api rewrite", async ({ page }) => {
   const email = uniqueEmail("auth");
-  const signUp = await page.request.post("/api/auth/sign-up/email", {
-    data: { email, password: "E2E-test-password", name: "E2E Tester" },
-  });
+  const signUp = await page.request.post("/api/auth/sign-up/email", { data: { email, password: PASSWORD, name: "E2E Tester" } });
   expect(signUp.ok()).toBeTruthy();
+  // No session until the email is verified (Phase 2)
+  expect(await (await page.request.get("/api/auth/get-session")).json()).toBeNull();
+
+  const { email: verified } = await createVerifiedUser(page.context(), "auth-session");
   const session = await (await page.request.get("/api/auth/get-session")).json();
-  expect(session.user.email).toBe(email);
+  expect(session.user.email).toBe(verified);
 });
 
 test("a signed-in browser uploads a file straight to object storage", async ({ page }) => {
-  await page.request.post("/api/auth/sign-up/email", {
-    data: { email: uniqueEmail("upload"), password: "E2E-test-password", name: "E2E Uploader" },
-  });
+  await createVerifiedUser(page.context(), "upload", "E2E Uploader");
   await page.goto("/");
 
   // Runs inside the page, so storage CORS for the site origin is exercised too

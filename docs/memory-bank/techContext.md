@@ -53,6 +53,16 @@
 - **Base UI NavigationMenu render panel ใน portal นอก `<nav>`** test ต้องหา link จาก `page` ไม่ใช่จาก nav
 - **Checkbox ของ Base UI เป็น `<span role=checkbox>`** การห่อด้วย `<label>` ไม่ได้ตั้งชื่อให้ ต้องใส่ `aria-label` เอง
 - **`Intl.NumberFormat` ใช้ non-breaking space** (`\u00a0`) ใน "THB 1,299.00" ถ้าเทียบ string ใน test ต้องใช้ตัวนี้
+- **`bun --watch` ของ api/worker ไม่ดูไฟล์ใน `packages/`** ("not in the project directory and will not be watched") แก้ schema/contracts แล้ว API ยังใช้โค้ดเก่า (เช่น 500 "schema mismatch") ให้ `touch apps/api/src/index.ts apps/worker/src/index.ts` เพื่อ restart
+- **Better Auth CLI ตอนนี้คือ package `auth`** (`@better-auth/cli` ค้างที่ 1.4.x และ install ไม่ผ่านเพราะ better-sqlite3) ใช้คำสั่งใน README และติดตั้งด้วย `--ignore-scripts`
+- **`next dev` เขียนทับ `Cache-Control` เป็น `no-cache, must-revalidate`** ค่าที่ `proxy.ts` ตั้งจะเห็นเฉพาะ production build (`next start`/Docker)
+- **curl ใน Git Bash ส่งภาษาไทยใน argument เป็น `????`** ใช้ `encodeURIComponent` ใน script หรือทดสอบผ่าน browser/test แทน
+- **Elysia `.error()` + `onError` ไม่ map class error ของเราใน module ย่อย** (ได้ 422 เป็น text) ใน account routes ใช้ wrapper `guarded()` ที่จับ `AddressError` แล้วคืน `status(code, { error })`
+- **เพิ่มหน้าใหม่ใน Next แล้ว `PageProps<"/…">` error** ให้รัน `bun --bun next typegen` (ใน `apps/web`) ก่อน typecheck
+- **`authClient.signIn.email({ callbackURL })` ทำให้ client navigate ไป callbackURL เองหลัง login** ทับ `router.replace(next)` ของเรา จึงไม่ส่ง callbackURL ตอน sign-in (ADR-016)
+- **`getByRole("alert")` ใน Playwright เจอ `#__next-route-announcer__` ด้วย** ให้ filter ด้วยข้อความ
+- **ESLint (react-hooks) ถือว่า fixture ของ Playwright ที่ชื่อ `use` เป็น React hook** ตั้งชื่อ callback ว่า `provide` แทน
+- **`TaskStop` ของ `bun run dev` ไม่ฆ่า process ลูก** (next/api/worker ยังถือ port 3000/4000/4001) ก่อน `docker compose --profile app up` ต้องหยุด process เหล่านั้นด้วย PID
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ

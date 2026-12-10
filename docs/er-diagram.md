@@ -1,0 +1,296 @@
+# ER Diagram
+
+> สร้างจาก schema จริงใน Postgres หลัง migration `0006` (Phase 2, 2026-12-10) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
+> ตารางอยู่ใน `packages/db/src/schema/` · `auth.ts` generate จาก Better Auth CLI ห้ามแก้มือ
+
+**อ่านอย่างไร:** `PK` primary key · `FK` foreign key · `UK` unique · `"nullable"` = เว้นว่างได้ · เส้น `A ||--o{ B` = A หนึ่งแถวมี B ได้หลายแถว (ชื่อบนเส้นคือคอลัมน์ FK)
+ตารางที่โยงข้ามกลุ่ม (เช่น `user`) จะปรากฏเป็นกล่องเปล่าในกลุ่มอื่น
+
+**ข้อสังเกตที่ไม่เห็นในภาพ**
+- เงินทุกช่องเป็นจำนวนเต็มหน่วยสตางค์ + `currency` (`systemPatterns.md`)
+- ตาราง auth ใช้ `timestamp` (ไม่มี tz) ตามที่ Better Auth generate แต่ทุก connection ตั้ง `TimeZone=UTC` จึงเก็บเป็น UTC เสมอ ตารางของเราเองใช้ `timestamptz` (ADR-020)
+- `addresses`: มี default ได้ 1 ที่ต่อ user (partial unique index `addresses_one_default_idx`) และลบแบบ soft delete (`deleted_at`)
+- `geo_subdistricts.search_text` มี GIN trigram index ไว้ค้นหาชื่อ/รหัสไปรษณีย์
+
+## Auth (Better Auth)
+
+```mermaid
+erDiagram
+  user {
+    text id PK
+    text name
+    text email UK
+    boolean email_verified
+    text image "nullable"
+    timestamp created_at
+    timestamp updated_at
+    text role "nullable"
+    boolean banned "nullable"
+    text ban_reason "nullable"
+    timestamp ban_expires "nullable"
+    text locale "nullable"
+  }
+  session {
+    text id PK
+    timestamp expires_at
+    text token UK
+    timestamp created_at
+    timestamp updated_at
+    text ip_address "nullable"
+    text user_agent "nullable"
+    text user_id FK
+    text impersonated_by "nullable"
+  }
+  account {
+    text id PK
+    text account_id
+    text provider_id
+    text user_id FK
+    text access_token "nullable"
+    text refresh_token "nullable"
+    text id_token "nullable"
+    timestamp access_token_expires_at "nullable"
+    timestamp refresh_token_expires_at "nullable"
+    text scope "nullable"
+    text password "nullable"
+    timestamp created_at
+    timestamp updated_at
+  }
+  verification {
+    text id PK
+    text identifier
+    text value
+    timestamp expires_at
+    timestamp created_at
+    timestamp updated_at
+  }
+  rate_limit {
+    text id PK
+    text key UK
+    integer count
+    bigint last_request
+  }
+  user ||--o{ account : "user_id"
+  user ||--o{ session : "user_id"
+```
+
+## บัญชีผู้ใช้
+
+```mermaid
+erDiagram
+  user_profiles {
+    text user_id PK,FK
+    text phone "nullable"
+    boolean marketing_opt_in
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  addresses {
+    uuid id PK
+    text user_id FK
+    text label "nullable"
+    text recipient_name
+    text phone
+    text line1
+    text line2 "nullable"
+    integer subdistrict_id FK
+    text postal_code
+    boolean is_default
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz deleted_at "nullable"
+  }
+  user ||--o{ addresses : "user_id"
+  geo_subdistricts ||--o{ addresses : "subdistrict_id"
+  user ||--o{ user_profiles : "user_id"
+```
+
+## เขตปกครองไทย
+
+```mermaid
+erDiagram
+  geo_provinces {
+    integer id PK
+    text name_th
+    text name_en
+  }
+  geo_districts {
+    integer id PK
+    integer province_id FK
+    text name_th
+    text name_en
+    text prefix_th
+    text prefix_en
+  }
+  geo_subdistricts {
+    integer id PK
+    integer district_id FK
+    text name_th
+    text name_en
+    text prefix_th
+    text prefix_en
+    text postal_code
+    text search_text
+  }
+  geo_provinces ||--o{ geo_districts : "province_id"
+  geo_districts ||--o{ geo_subdistricts : "district_id"
+```
+
+## Catalog
+
+```mermaid
+erDiagram
+  stores {
+    uuid id PK
+    text slug UK
+    text name
+    text description "nullable"
+    text status
+    text owner_user_id FK "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  categories {
+    uuid id PK
+    uuid parent_id FK "nullable"
+    text slug UK
+    text name_th
+    text name_en
+    text icon "nullable"
+    integer sort_order
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  brands {
+    uuid id PK
+    text slug UK
+    text name
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  products {
+    uuid id PK
+    uuid store_id FK
+    uuid category_id FK
+    uuid brand_id FK "nullable"
+    text slug UK
+    text title
+    text description
+    text status
+    boolean is_featured
+    integer rating_avg
+    integer rating_count
+    integer sold_count
+    text search_text
+    timestamptz created_at
+    timestamptz updated_at
+    timestamptz deleted_at "nullable"
+  }
+  product_variants {
+    uuid id PK
+    uuid product_id FK
+    text sku UK
+    jsonb options
+    integer price_amount
+    integer compare_at_amount "nullable"
+    text currency
+    boolean is_default
+    boolean is_active
+    integer position
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  inventory {
+    uuid variant_id PK,FK
+    integer on_hand
+    integer reserved
+    integer low_stock_threshold
+    timestamptz updated_at
+  }
+  attributes {
+    uuid id PK
+    text code UK
+    text name_th
+    text name_en
+    boolean is_variant_axis
+    integer sort_order
+  }
+  product_attribute_values {
+    uuid product_id PK,FK
+    uuid attribute_id PK,FK
+    text value
+  }
+  product_images {
+    uuid id PK
+    uuid product_id FK
+    uuid variant_id FK "nullable"
+    uuid media_asset_id FK
+    text alt
+    integer position
+  }
+  flash_deals {
+    uuid id PK
+    uuid variant_id FK,UK
+    integer deal_amount
+    timestamptz starts_at UK
+    timestamptz ends_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  banners {
+    uuid id PK
+    uuid media_asset_id FK
+    text title_th
+    text title_en
+    text subtitle_th "nullable"
+    text subtitle_en "nullable"
+    text href
+    integer sort_order
+    timestamptz starts_at
+    timestamptz ends_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  media_assets ||--o{ banners : "media_asset_id"
+  categories ||--o{ categories : "parent_id"
+  product_variants ||--o{ flash_deals : "variant_id"
+  product_variants ||--o{ inventory : "variant_id"
+  products ||--o{ product_attribute_values : "product_id"
+  attributes ||--o{ product_attribute_values : "attribute_id"
+  products ||--o{ product_images : "product_id"
+  product_variants ||--o{ product_images : "variant_id"
+  media_assets ||--o{ product_images : "media_asset_id"
+  products ||--o{ product_variants : "product_id"
+  stores ||--o{ products : "store_id"
+  categories ||--o{ products : "category_id"
+  brands ||--o{ products : "brand_id"
+  user ||--o{ stores : "owner_user_id"
+```
+
+## ไฟล์และงานเบื้องหลัง
+
+```mermaid
+erDiagram
+  media_assets {
+    uuid id PK
+    text storage_key UK
+    text content_type
+    integer size_bytes
+    integer width "nullable"
+    integer height "nullable"
+    text uploaded_by FK "nullable"
+    timestamptz created_at
+  }
+  outbox_events {
+    uuid id PK
+    text type
+    jsonb payload
+    text status
+    integer attempts
+    text last_error "nullable"
+    timestamptz available_at
+    timestamptz dispatched_at "nullable"
+    timestamptz created_at
+  }
+  user ||--o{ media_assets : "uploaded_by"
+```

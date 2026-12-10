@@ -3,6 +3,17 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-10 · Phase 2 · Auth + บัญชีผู้ใช้ ✅
+- ✅ `bun run typecheck` ผ่านทุก workspace, `bun run --filter web lint` ผ่าน และ `bun run test` ผ่าน 53 unit test (integration 28 ข้ามไว้)
+- ✅ `bun run test:integration` ผ่าน 28/28 (DB `_test` ที่ migrate + seed + นำเข้าเขตปกครองใหม่): สมัครแล้วมีอีเมลใน outbox และ login ไม่ได้ก่อนยืนยัน (403 `EMAIL_NOT_VERIFIED`), ลิงก์ยืนยันแล้ว login อัตโนมัติ, reset password แล้ว session เก่าใช้ไม่ได้ และรหัสเก่าได้ 401, rate limit ได้ `[401,401,401,429]` (IP อื่นยังได้ 401), user ที่ถูก ban ได้ `BANNED_USER`, macro permission ได้ 401/403/200, `TimeZone` = UTC, geo ค้นด้วยชื่อ/รหัสไปรษณีย์ และที่อยู่ (default มีตัวเดียว, ลบ default แล้วย้าย, ส่ง 12 คำขอพร้อมกันได้ 10 ที่พอดี, ไปรษณีย์ไม่ตรง 422, ที่อยู่คนอื่น 404, ไม่ login 401)
+- ✅ `bun run e2e` ผ่าน 36 (2 skip เดิม) กับ dev servers และ `E2E_BASE_URL=http://localhost:3000 bun run e2e` ผ่าน 36 กับ `docker compose --profile app up --build` (production build)
+  - flow ใหม่ (`e2e/account.spec.ts`, desktop + Pixel 7): สมัครผ่านฟอร์ม → หน้าเช็คอีเมล → ลิงก์จาก Mailpit → `/verify-email/done` + ชื่อใน header · `/account/addresses` ไม่ login → sign-in (รหัสผิดเห็น error ไทย) → กลับหน้าเดิม · สมุดที่อยู่ เพิ่ม/ตั้ง default/ลบ ผ่าน area picker · ลืมรหัส → Mailpit → ตั้งใหม่ (รหัสเก่า 401) · ออกจากระบบ · footer → หน้าช่วยเหลือ และ `/help/nope` 404 · Cache-Control ของ `/account`
+  - teardown ลบ user `e2e-*@example.test` (รอบ dev 82, รอบ Docker 18)
+- ✅ `curl -I` production build: `/account` → 307 + `cache-control: private, no-store`, `/en/sign-in` → 200 + `private, no-store`
+- ✅ ตรวจด้วยตาใน browser กว้าง ~495px: สมัคร → อีเมลไทยใน Mailpit → ยืนยัน → header "สวัสดี, ชื่อ" → เพิ่มที่อยู่ด้วยคีย์บอร์ด (พิมพ์ "สีลม" → ↓ → Enter) → toast + การ์ด "ที่อยู่หลัก" และ "1 จาก 10 ที่"
+- ✅ curl ตรวจมือ: อีเมลยืนยันอังกฤษเมื่อ `locale=en`, `rate_limit` key เป็น `ip|path`, นำเข้าเขตปกครองซ้ำได้ผลเท่าเดิม (77/930/7,436)
+- ⚠️ ยังไม่ได้ทำ: ตรวจด้วยตาที่ 1280px ในรอบนี้ (E2E desktop ผ่าน), 2FA/social login (ไม่อยู่ในขอบเขต), หน้าจัดการ user ของ Admin (Phase 7)
+
 ## 2026-12-10 · Phase 1 · Catalog + หน้าร้าน ✅
 - ✅ Spike ค้นหาไทย: `ILIKE %เสื้อ%` บน GIN trigram ใช้ index ได้ (5,000 แถว 1.7 ms) และกับตาราง products จริง `EXPLAIN` (ปิด seqscan) เป็น Bitmap Index Scan บน `products_search_trgm_idx` (ADR-012)
 - ✅ migration 0002–0004 (pg_trgm, ลบตาราง scaffold, catalog 12 ตาราง) apply ได้ และ `bun run db:seed` ได้ 3 ร้าน, 25 หมวด, 14 แบรนด์, 63 สินค้า, 244 variant, 148 รูป รันซ้ำแล้วได้ผลเท่าเดิม

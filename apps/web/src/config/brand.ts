@@ -1,16 +1,2 @@
-/**
- * Brand settings in one place: rename the marketplace, swap the logo or change
- * company details here. Colours live as design tokens in src/app/globals.css.
- * Company details below are sample data for the exercise.
- */
-export const brand = {
-  name: "MarketHub",
-  logo: { primary: "Market", accent: "Hub" },
-  defaultCurrency: "THB",
-  company: {
-    legalName: "MarketHub Co., Ltd. (sample)",
-    address: "123 Example Road, Bangkok 10110",
-    email: "support@markethub.test",
-    phone: "02-000-0000",
-  },
-} as const;
+// Brand settings are shared with the API (emails); edit them in packages/config/src/brand.ts.
+export { brand } from "@repo/config/brand";

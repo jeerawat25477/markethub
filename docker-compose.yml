@@ -53,6 +53,8 @@ services:
       REDIS_URL: redis://redis:6379
       STORAGE_ENDPOINT: http://storage:9000
       STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
+      # The web container (Next) proxies /api from the compose network; trust it for client IPs.
+      AUTH_TRUSTED_PROXIES: 127.0.0.1/32,::1/128,172.16.0.0/12
     ports: ["4000:4000"]
     depends_on:
       postgres: { condition: service_healthy }

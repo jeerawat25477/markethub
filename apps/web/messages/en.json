@@ -18,7 +18,16 @@
     "allCategories": "All categories",
     "menu": "Menu",
     "categoriesNav": "Product categories",
-    "viewAll": "See all in {name}"
+    "viewAll": "See all in {name}",
+    "signIn": "Sign in",
+    "hello": "Hello, {name}",
+    "account": "Account & lists",
+    "accountMenu": "Account menu",
+    "myAccount": "Your account",
+    "profile": "Profile",
+    "addresses": "Address book",
+    "signOut": "Sign out",
+    "signedOut": "You're signed out"
   },
   "Status": {
     "title": "System status",
@@ -36,7 +45,9 @@
     "pageTitle": "MarketHub system status"
   },
   "Footer": {
-    "rights": "© {year} {company}. All rights reserved."
+    "rights": "© {year} {company}. All rights reserved.",
+    "help": "Help",
+    "helpLinks": "Help links"
   },
   "Home": {
     "heroPrev": "Previous slide",
@@ -132,5 +143,178 @@
   "Breadcrumb": {
     "label": "Breadcrumb",
     "home": "Home"
+  },
+  "Auth": {
+    "signInTitle": "Sign in",
+    "signUpTitle": "Create account",
+    "email": "Email",
+    "password": "Password",
+    "newPassword": "New password",
+    "confirmPassword": "Confirm password",
+    "name": "Your name",
+    "passwordHint": "At least 8 characters",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "signInSubmit": "Sign in",
+    "signUpSubmit": "Create account",
+    "submitting": "Sending…",
+    "noAccount": "New here?",
+    "createAccount": "Create your MarketHub account",
+    "haveAccount": "Already have an account?",
+    "forgot": "Forgot password?",
+    "terms": "By creating an account, you agree to {brand}'s conditions of use and privacy notice.",
+    "verifyTitle": "Verify your email",
+    "verifySent": "We sent a verification link to {email}. Open it within 60 minutes to start using your account.",
+    "verifySentNoEmail": "We sent a verification link to your email. Open it within 60 minutes to start using your account.",
+    "verifyCheckSpam": "Can't find it? Check your spam folder or send a new link.",
+    "resend": "Send the link again",
+    "resendIn": "You can resend in {seconds} s",
+    "resent": "New link sent",
+    "verifiedTitle": "Email verified",
+    "verifiedBody": "Your account is ready.",
+    "goToAccount": "Go to your account",
+    "startShopping": "Start shopping",
+    "verifyFailedTitle": "This verification link doesn't work",
+    "verifyFailedBody": "It may have expired or been used already. Sign in again and we'll send a new one.",
+    "forgotTitle": "Forgot password",
+    "forgotBody": "Enter the email you signed up with and we'll send a link to set a new password.",
+    "forgotSubmit": "Send reset link",
+    "forgotSent": "If an account uses this email, we've sent a link. It works for 60 minutes.",
+    "backToSignIn": "Back to sign in",
+    "resetTitle": "Set a new password",
+    "resetBody": "Every device will be signed out after the change.",
+    "resetSubmit": "Save new password",
+    "resetDone": "Password changed. Sign in with your new password.",
+    "resetMissingToken": "This link is incomplete. Please ask for a new one.",
+    "passwordsDiffer": "The passwords don't match",
+    "required": "Enter your {field}",
+    "errors": {
+      "invalidCredentials": "Wrong email or password",
+      "invalidEmail": "That doesn't look like an email address",
+      "invalidPassword": "Wrong password",
+      "emailTaken": "This email already has an account. Sign in or reset your password.",
+      "emailNotVerified": "Your email isn't verified yet. We've sent you a new link.",
+      "passwordTooShort": "Passwords need at least 8 characters",
+      "passwordTooLong": "Passwords can be at most 128 characters",
+      "invalidToken": "This link has expired or was already used. Please ask for a new one.",
+      "banned": "This account is suspended. Please contact support.",
+      "sessionExpired": "Your session expired. Please sign in again.",
+      "tooManyRequests": "Too many attempts. Please wait a moment and try again.",
+      "network": "Couldn't connect. Check your connection and try again.",
+      "unknown": "Something went wrong. Please try again.",
+      "addressLimit": "You can save up to 10 addresses. Delete one before adding another.",
+      "postalMismatch": "The postal code doesn't match the selected subdistrict",
+      "notFound": "This item no longer exists. Try reloading the page."
+    }
+  },
+  "Account": {
+    "title": "Your account",
+    "nav": "Account menu",
+    "overview": "Overview",
+    "hello": "Hello, {name}",
+    "memberSince": "Member since {date}",
+    "profileCard": "Profile",
+    "profileCardBody": "Name, phone, language and password",
+    "addressesCard": "Address book",
+    "addressesCardBody": "Where we deliver your orders",
+    "ordersCard": "Orders",
+    "ordersCardBody": "Order history and tracking arrive with checkout",
+    "role": {
+      "customer": "Customer",
+      "seller": "Seller",
+      "admin": "Admin"
+    },
+    "profileTitle": "Profile",
+    "name": "Name",
+    "email": "Email",
+    "emailVerified": "Verified",
+    "phone": "Phone number",
+    "phoneHint": "e.g. 081-234-5678",
+    "phoneInvalid": "Phone numbers start with 0 and have 9–10 digits",
+    "language": "Language for emails and the site",
+    "marketing": "Email me news and promotions",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "passwordTitle": "Change password",
+    "currentPassword": "Current password",
+    "newPassword": "New password",
+    "signOutOthers": "Sign out of all other devices",
+    "changePassword": "Change password",
+    "passwordChanged": "Password changed",
+    "sessionsTitle": "Signed-in devices",
+    "sessionsBody": "If you think someone else is using your account, sign out everywhere and change your password.",
+    "revokeOthers": "Sign out other devices",
+    "revoked": "Other devices signed out",
+    "addressesTitle": "Address book",
+    "addAddress": "Add address",
+    "editAddress": "Edit address",
+    "noAddresses": "No addresses yet",
+    "noAddressesBody": "Save an address now and pick it in one tap at checkout.",
+    "addressCount": "{count} of {max}",
+    "default": "Default",
+    "setDefault": "Set as default",
+    "edit": "Edit",
+    "delete": "Delete",
+    "deleteTitle": "Delete this address?",
+    "deleteBody": "{name}'s address will be removed from your address book. Past orders don't change.",
+    "cancel": "Cancel",
+    "confirmDelete": "Delete address",
+    "deleted": "Address deleted",
+    "defaultSet": "Default address updated",
+    "addressSaved": "Address saved",
+    "label": "Label (optional)",
+    "labelHint": "e.g. Home, Work",
+    "recipientName": "Recipient name",
+    "line1": "House number, street, soi",
+    "line2": "Building, floor, room (optional)",
+    "area": "Subdistrict, district, province or postal code",
+    "areaPlaceholder": "Type a subdistrict, district or postal code",
+    "areaNone": "No matching area. Try another name or the postal code.",
+    "areaSearching": "Searching…",
+    "areaRequired": "Pick a subdistrict from the list",
+    "areaChange": "Change",
+    "postalCode": "Postal code",
+    "makeDefault": "Use as default address",
+    "loadError": "Couldn't load this",
+    "retry": "Try again"
+  },
+  "Help": {
+    "title": "Help centre",
+    "intro": "Answers to common questions. Can't find what you need? Contact us any day.",
+    "topics": {
+      "how-to-order": {
+        "title": "How to order",
+        "body": [
+          "Find products with the search box or the category menu, then open a product to see the details.",
+          "Choose options such as colour or size; the price and stock follow your choice.",
+          "Cart and checkout are opening next. Meanwhile you can create an account and save your addresses."
+        ]
+      },
+      "shipping": {
+        "title": "Shipping",
+        "body": [
+          "Each store ships separately; you choose the delivery method and see its fee at checkout.",
+          "We deliver across Thailand. Delivery time depends on the method and destination.",
+          "Once a store ships, the tracking number appears on your order page."
+        ]
+      },
+      "returns": {
+        "title": "Returns and refunds",
+        "body": [
+          "Ask for a return from your order page within the store's return window.",
+          "After the store approves and receives the item, we refund to the original payment method.",
+          "Track the refund on your order page."
+        ]
+      },
+      "contact": {
+        "title": "Contact us",
+        "body": [
+          "Email: {email}",
+          "Phone: {phone}",
+          "Address: {address}"
+        ]
+      }
+    }
   }
 }

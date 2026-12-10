@@ -27,3 +27,15 @@ export function usePrefersReducedMotion(): boolean {
     () => true, // server: assume no motion until the client knows
   );
 }
+
+/** A sessionStorage value, read after hydration (null on the server and the first render). */
+export function useSessionValue(read: () => string | null): string | null {
+  return useSyncExternalStore(
+    (notify) => {
+      window.addEventListener("storage", notify);
+      return () => window.removeEventListener("storage", notify);
+    },
+    read,
+    () => null,
+  );
+}

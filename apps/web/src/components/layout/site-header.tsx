@@ -3,6 +3,7 @@ import { useTranslations } from "next-intl";
 import { brand } from "@/config/brand";
 import { Link } from "@/i18n/navigation";
 import { getCategories } from "@/lib/catalog-api";
+import { AccountMenu } from "./account-menu";
 import { CategoryBar, CategoryDrawer } from "./category-menu";
 import { LocaleSwitcher } from "./locale-switcher";
 import { SearchBox } from "./search-box";
@@ -33,10 +34,11 @@ export function SiteHeader() {
             <SearchBox />
           </Suspense>
         </div>
-        <div className="ml-auto md:ml-0">
+        <div className="ml-auto flex items-center gap-3 md:ml-0">
           <Suspense fallback={<span className="block w-16" />}>
             <LocaleSwitcher label={t("language")} />
           </Suspense>
+          <AccountMenu />
         </div>
       </div>
       <div className="bg-header-muted">

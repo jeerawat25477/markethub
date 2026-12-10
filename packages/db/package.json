@@ -14,7 +14,8 @@
     "db:push": "bun --env-file=../../.env --bun drizzle-kit push",
     "db:studio": "bun --env-file=../../.env --bun drizzle-kit studio",
     "typecheck": "bun --bun tsc --noEmit",
-    "db:seed": "bun --env-file=../../.env src/seed/index.ts"
+    "db:seed": "bun --env-file=../../.env src/seed/index.ts",
+    "db:seed:geo": "bun --env-file=../../.env src/geo/import.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",

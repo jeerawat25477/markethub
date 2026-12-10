@@ -1,0 +1,73 @@
+import { test as base, expect, type APIRequestContext, type Browser, type BrowserContext } from "@playwright/test";
+
+export const MAILPIT = "http://localhost:8025";
+export const PASSWORD = "E2E-test-password-1";
+export const uniqueEmail = (tag: string) => `e2e-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
+
+/**
+ * Every test gets its own client IP (x-forwarded-for, read by Better Auth behind the
+ * trusted Next proxy), so its per-IP sign-in limits don't trip over other tests.
+ */
+export const test = base.extend<{ clientIp: string }>({
+  clientIp: async ({}, provide) => {
+    await provide(randomIp());
+  },
+  context: async ({ context, clientIp }, provide) => {
+    await context.setExtraHTTPHeaders({ "x-forwarded-for": clientIp });
+    await provide(context);
+  },
+});
+export { expect };
+
+type MailpitMessage = { ID: string; Subject: string };
+
+/** Waits for the newest email to `to` whose text contains a link matching `pattern`. */
+export async function linkFromMail(request: APIRequestContext, to: string, pattern: RegExp): Promise<string> {
+  let link: string | undefined;
+  await expect
+    .poll(
+      async () => {
+        const search = await request.get(`${MAILPIT}/api/v1/search`, { params: { query: `to:"${to}"` } });
+        const { messages } = (await search.json()) as { messages: MailpitMessage[] };
+        for (const m of messages) {
+          const full = await (await request.get(`${MAILPIT}/api/v1/message/${m.ID}`)).json();
+          link = (full.Text as string).match(pattern)?.[0];
+          if (link) return true;
+        }
+        return false;
+      },
+      { timeout: 20_000, message: `no email with ${pattern} reached Mailpit for ${to}` },
+    )
+    .toBe(true);
+  return link!;
+}
+
+export const VERIFY_LINK = /https?:\/\/\S+\/api\/auth\/verify-email\?\S+/;
+export const RESET_LINK = /https?:\/\/\S+\/api\/auth\/reset-password\/\S+/;
+
+/** Signs up through the API, opens the emailed link, and leaves the context signed in. */
+export async function createVerifiedUser(context: BrowserContext, tag: string, name = "E2E Tester") {
+  const email = uniqueEmail(tag);
+  const res = await context.request.post("/api/auth/sign-up/email", { data: { email, password: PASSWORD, name } });
+  expect(res.ok()).toBeTruthy();
+  const link = await linkFromMail(context.request, email, VERIFY_LINK);
+  const url = new URL(link);
+  // Same path on whichever server the test targets (dev, production build, Docker)
+  const verified = await context.request.get(url.pathname + url.search);
+  expect(verified.ok()).toBeTruthy();
+  return { email, name };
+}
+
+const randomIp = () => {
+  const n = () => Math.floor(Math.random() * 254) + 1;
+  return `10.${n()}.${n()}.${n()}`;
+};
+
+/** A second, separate browser session (own cookies and client IP) for setting up a user. */
+export async function otherSession(browser: Browser) {
+  const context = await browser.newContext({
+    baseURL: test.info().project.use.baseURL,
+    extraHTTPHeaders: { "x-forwarded-for": randomIp() },
+  });
+  return context;
+}
