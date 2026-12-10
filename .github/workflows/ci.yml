@@ -16,9 +16,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run --filter web lint
+      - run: bun run test
       - run: bun run build
-        env:
-          NEXT_PUBLIC_API_URL: http://localhost:4000
 
   docker:
     needs: check
@@ -29,7 +28,10 @@ jobs:
       packages: write
     strategy:
       matrix:
-        app: [api, web]
+        include:
+          - { image: api, file: apps/api/Dockerfile, args: "APP=api" }
+          - { image: worker, file: apps/api/Dockerfile, args: "APP=worker" }
+          - { image: web, file: apps/web/Dockerfile, args: "API_INTERNAL_URL=http://api:4000" }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
@@ -37,12 +39,15 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
+      - id: repo
+        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
-          file: apps/${{ matrix.app }}/Dockerfile
+          file: ${{ matrix.file }}
+          build-args: ${{ matrix.args }}
           push: true
-          tags: ghcr.io/${{ github.repository }}-${{ matrix.app }}:latest
+          tags: ghcr.io/${{ steps.repo.outputs.name }}-${{ matrix.image }}:latest
 
   deploy:
     needs: docker

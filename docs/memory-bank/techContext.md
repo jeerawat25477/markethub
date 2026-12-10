@@ -13,6 +13,9 @@
 | Tailwind | v4 | ไม่มี `tailwind.config` ตั้งค่าใน CSS (`globals.css`) |
 | shadcn | 4.24.1 | style `base-nova` (Base UI ไม่ใช่ Radix) · `apps/web/components.json` |
 | TypeScript | 5.9.x | มี 7.x แล้ว แต่ยังไม่อัป |
+| next-intl | 4.17.1 | peer รองรับ Next 16 |
+| RustFS / Mailpit | 1.0.7 / v1.34.1 | pin tag ไว้ ไม่ใช้ latest |
+| Playwright | 1.65.2 | |
 
 ## Port (dev)
 | Service | Port |
@@ -21,8 +24,9 @@
 | api (Elysia) | 4000 |
 | Postgres | **15432** → 5432 ใน container |
 | Redis | 6379 |
-| MinIO API / console | 9000 / 9001 (มาใน Phase 0) |
-| Mailpit SMTP / UI | 1025 / 8025 (มาใน Phase 0) |
+| RustFS (S3) API / console | 9000 / 9001 |
+| Mailpit SMTP / UI | 1025 / 8025 |
+| worker health | 4001 |
 
 ## กับดักที่เจอแล้ว (สำคัญ)
 - **Windows สงวน port 5323–5822 ไว้** (Hyper-V) ทำให้ Postgres ใช้ 5432/5433 ไม่ได้ จึงย้ายไป 15432 เช็คได้ด้วย `netsh interface ipv4 show excludedportrange protocol=tcp`
@@ -34,8 +38,15 @@
 - **Bun ติดตั้งผ่าน `npm i -g bun@1.4.3`** บนเครื่อง dev (Windows)
 - **`bun --watch` แตก process ลูก** ทำให้ kill แค่ parent แล้วยังค้าง port 4000 ต้องหา PID จาก port แล้ว kill ตัวลูก
 - **schema ของ Better Auth (`packages/db/src/schema/auth.ts`) ถูก generate** เมื่อเพิ่ม plugin ให้ generate ใหม่ด้วยคำสั่งใน README อย่าแก้มือ
+- **MinIO ไม่มี image ให้ pull แล้ว** (Docker Hub และ quay) จึงใช้ RustFS แทน (ADR-008) และ `docker manifest inspect` ให้ผลไม่แน่นอน ต้องใช้ `docker pull` จริงเพื่อเช็ค
+- **Next 16 เปลี่ยน `middleware.ts` เป็น `proxy.ts`** (`apps/web/src/proxy.ts`) และ rewrite ใน `next.config.ts` ถูกอ่านตอน build จึงต้องส่ง `API_INTERNAL_URL` เป็น build arg ใน Docker
+- **Next โหลด `.env` จาก `apps/web` เท่านั้น** ไม่ใช่ root ตอนนี้ web ใช้แค่ `API_INTERNAL_URL` ที่มีค่า default อยู่แล้ว
+- **รัน Playwright ผ่าน `node node_modules/@playwright/test/cli.js`** เพราะ shim .exe ใช้ไม่ได้ (script `e2e` ทำให้แล้ว) และการติดตั้ง browser ครั้งแรกใช้คำสั่งใน README
+- **`bun test` จับไฟล์ `*.spec.ts` ด้วย** script `test` จึงจำกัดไว้แค่ `packages apps/api apps/worker` เพื่อไม่ให้ไปรัน Playwright
+- **TypeBox ไม่รู้จัก `format: "email"`** ถ้าไม่ได้ import Elysia (เช่นใน worker หรือ test) จึงลงทะเบียน format ไว้ใน `packages/contracts/src/formats.ts` และ `packages/queue`
+- **`Intl.NumberFormat` ใช้ non-breaking space** (`\u00a0`) ใน "THB 1,299.00" ถ้าเทียบ string ใน test ต้องใช้ตัวนี้
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ
-- R2 จริงยังไม่มี key ตอน dev ใช้ MinIO (ADR-004)
+- R2 จริงยังไม่มี key ตอน dev ใช้ RustFS (ADR-008) และ key ของ dev อยู่ใน `.env.example`
 - CI deploy ต้องมี secret `COOLIFY_WEBHOOK` และ `COOLIFY_TOKEN` ใน GitHub

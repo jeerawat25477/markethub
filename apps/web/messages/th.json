@@ -1,0 +1,32 @@
+{
+  "Meta": {
+    "title": "MarketHub — ช้อปทุกอย่างในที่เดียว",
+    "description": "ตลาดออนไลน์ที่รวมร้านค้าและสินค้าหลากหลาย"
+  },
+  "Header": {
+    "home": "หน้าแรก MarketHub",
+    "language": "ภาษา"
+  },
+  "Home": {
+    "eyebrow": "เฟส 0 · โครงสร้างพื้นฐาน",
+    "title": "MarketHub กำลังเตรียมเปิดร้าน",
+    "body": "ระบบหลังบ้านพร้อมแล้ว หน้าร้าน ค้นหาสินค้า และตะกร้าจะมาในเฟสถัดไป"
+  },
+  "Status": {
+    "title": "สถานะระบบ",
+    "ok": "ทำงานปกติ",
+    "down": "ใช้งานไม่ได้",
+    "latency": "{ms} มิลลิวินาที",
+    "unreachable": "ติดต่อ API ไม่ได้",
+    "unreachableHint": "ตรวจว่ารัน `bun run dev:api` อยู่ และ API_INTERNAL_URL ถูกต้อง",
+    "checks": {
+      "database": "ฐานข้อมูล PostgreSQL",
+      "redis": "Redis / คิวงาน",
+      "storage": "ที่เก็บไฟล์ (S3)",
+      "worker": "Worker ประมวลผลเบื้องหลัง"
+    }
+  },
+  "Footer": {
+    "rights": "© {year} {company} สงวนลิขสิทธิ์"
+  }
+}

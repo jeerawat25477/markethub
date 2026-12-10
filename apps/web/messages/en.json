@@ -1,0 +1,32 @@
+{
+  "Meta": {
+    "title": "MarketHub — Everything in one place",
+    "description": "An online marketplace bringing many stores and products together"
+  },
+  "Header": {
+    "home": "MarketHub home",
+    "language": "Language"
+  },
+  "Home": {
+    "eyebrow": "Phase 0 · Foundation",
+    "title": "MarketHub is getting ready to open",
+    "body": "The backend is ready. The storefront, product search and cart arrive in the next phases."
+  },
+  "Status": {
+    "title": "System status",
+    "ok": "Operational",
+    "down": "Unavailable",
+    "latency": "{ms} ms",
+    "unreachable": "Cannot reach the API",
+    "unreachableHint": "Check that `bun run dev:api` is running and API_INTERNAL_URL is correct",
+    "checks": {
+      "database": "PostgreSQL database",
+      "redis": "Redis / job queue",
+      "storage": "File storage (S3)",
+      "worker": "Background worker"
+    }
+  },
+  "Footer": {
+    "rights": "© {year} {company}. All rights reserved."
+  }
+}

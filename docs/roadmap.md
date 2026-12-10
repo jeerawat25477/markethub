@@ -7,9 +7,9 @@
 
 | Phase | งาน | สถานะ |
 |---|---|---|
-| Pre | Scaffold monorepo + ทดสอบ stack บน Bun | ✅ เสร็จ (ยังไม่ commit) |
-| 0 | ปรับโครงสร้าง + infra (ข้อ 2.3) | ⬜ ถัดไป |
-| 1 | Catalog + หน้าร้าน | ⬜ |
+| Pre | Scaffold monorepo + ทดสอบ stack บน Bun | ✅ เสร็จ |
+| 0 | ปรับโครงสร้าง + infra (ข้อ 2.3) | ✅ เสร็จ |
+| 1 | Catalog + หน้าร้าน | ⬜ ถัดไป |
 | 2 | Auth + บัญชีผู้ใช้ | ⬜ |
 | 3 | ตะกร้า + Wishlist | ⬜ |
 | 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ⬜ |
@@ -53,7 +53,7 @@
 | `apps/worker` worker process แยก + outbox dispatcher | `apps/api/src/worker.ts` |
 | `packages/contracts`, `packages/ui` | ใหม่ |
 
-- Docker Compose: เพิ่ม **MinIO** (สร้าง bucket อัตโนมัติ) และ **Mailpit** (ดูอีเมลตอน dev) โดย Postgres ยังใช้ port 15432
+- Docker Compose: เพิ่ม **MinIO** → ใช้ RustFS แทน (ADR-008) (สร้าง bucket อัตโนมัติ) และ **Mailpit** (ดูอีเมลตอน dev) โดย Postgres ยังใช้ port 15432
 - Next: `rewrites` ส่ง `/api/*` ไป api, ใช้ **next-intl** (th เป็นค่าเริ่มต้น และ en) โดยตรวจ peer dependency กับ 16.3 ก่อน, design tokens ใน `globals.css`, ฟอนต์ไทย (IBM Plex Sans Thai/Noto Sans Thai) และไฟล์ `brand.config.ts` (ชื่อ/โลโก้/สี/ข้อมูลบริษัท)
 - ตั้งค่า Playwright และ `bun test` สำหรับ unit test
 - **Done เมื่อ:** `bun run infra:up` ขึ้นครบ 5 service, health check ของ api/worker เห็น DB, Redis และ MinIO, อัปโหลดไฟล์ผ่าน presigned URL เข้า MinIO ได้, worker รับ job ได้ และ CI ผ่าน → **ส่งข้อ 2.3**

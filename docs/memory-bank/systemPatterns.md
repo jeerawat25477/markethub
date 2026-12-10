@@ -5,8 +5,8 @@ Modular monolith บน Bun workspaces (เป้าหมายตาม master
 
 ```
 browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia, :4000) ──► Postgres 18
-                                                         │  └─ outbox_events ─┐
-                                                         └─► S3 (MinIO/R2)    ▼
+   │                                                     │  └─ outbox_events ─┐
+   └── PUT presigned URL ──────────────────────────────► S3 (RustFS dev / R2)  ▼
                                               worker (BullMQ) ◄── Redis 8 ◄── outbox dispatcher
 ```
 
@@ -14,9 +14,9 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 |---|---|---|
 | `apps/web` | UI ทั้งหมด (storefront/account/seller/admin) | มีแล้ว |
 | `apps/api` | HTTP API, Better Auth, business logic, **เขียน DB ที่เดียว** | มีแล้ว |
-| `apps/worker` | BullMQ workers + outbox dispatcher | Phase 0 (ตอนนี้อยู่ที่ `apps/api/src/worker.ts`) |
+| `apps/worker` | BullMQ workers + outbox dispatcher + health :4001 | มีแล้ว |
 | `packages/db` | Drizzle schema, migrations, client | มีแล้ว |
-| `packages/{config,auth,storage,queue,contracts,ui}` | ตาม §8 | Phase 0 |
+| `packages/{config,auth,storage,queue,contracts,ui}` | ตาม §8 | มีแล้ว (Phase 0) |
 
 โค้ด API แยกตาม domain ไว้ใน `apps/api/src/modules/<domain>/` (catalog, cart, checkout, orders, payments, seller, admin, pricing)
 
@@ -41,7 +41,8 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - Reservation มี TTL 15 นาที worker ที่ปลดการจองต้องอ่านสถานะและเวลาจาก DB ทุกครั้ง
 - จ่ายสำเร็จหลังการจองหมดอายุ: ลองจองใหม่ ถ้าไม่ได้ให้ refund อัตโนมัติ
 - Redis lock ใช้เสริมได้ แต่ห้ามเป็นกลไกเดียวที่กันสต็อกติดลบ
-- งาน async ส่งผ่าน **Outbox**: เขียน `outbox_events` ใน transaction เดียวกับข้อมูล แล้ว dispatcher จึงส่งต่อเข้า BullMQ
+- งาน async ส่งผ่าน **Outbox**: เรียก `enqueueOutbox(type, payload, tx)` (`apps/api/src/lib/outbox.ts`) ใน transaction เดียวกับข้อมูล แล้ว dispatcher จึงส่งต่อเข้า BullMQ
+  - เพิ่มงานใหม่ทำ 3 ขั้น: เพิ่ม route ใน `OUTBOX_ROUTES` (`packages/queue`) → เขียน worker ใน `apps/worker/src/jobs/` → start ใน `apps/worker/src/index.ts`
 - การสร้าง order และการจ่ายเงินใช้ header `Idempotency-Key` ร่วมกับตาราง `idempotency_keys`
 
 ## State machines (ไฟล์เดียว + unit test)
@@ -50,9 +51,17 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - Fulfillment (ต่อ seller_order): `unfulfilled → packed → shipped → delivered`
 - Refund: `requested → approved → succeeded` · `requested → rejected`
 
+## API
+- ทุก route อยู่ใต้ `/api` และแยกเป็น `apps/api/src/modules/<domain>/routes.ts`
+- route ที่ต้องล็อกอินใช้ `{ auth: true }` (macro จาก `authPlugin` ใน `apps/api/src/lib/session.ts`) แล้วได้ `user`/`session` มาใน handler
+- body/response schema import จาก `@repo/contracts` ไม่ประกาศไว้ใน route
+- env ของแต่ละ app ประกอบจากกลุ่มใน `@repo/config` ด้วย `T.Composite` แล้ว `parseEnv` จะ fail ทันทีตอน start ถ้าค่าผิด
+
 ## UI
 - Header สีเข้ม ช่องค้นหาใหญ่ CTA สีเด่น พื้นเทาอ่อน และการ์ดสินค้าสีขาว
 - สี ระยะห่าง ขอบ และเงา ใช้ design tokens เป็น CSS variables ใน `apps/web/src/app/globals.css`
-- แบรนด์ (ชื่อ/โลโก้/สี/ข้อมูลบริษัท) อยู่ใน `brand.config.ts` ที่เดียว
+- แบรนด์ (ชื่อ/โลโก้/ข้อมูลบริษัท) อยู่ใน `apps/web/src/config/brand.ts` ส่วนสีอยู่ใน token `--mh-*` บนสุดของ `globals.css` (utility เช่น `bg-header`, `text-cta`, `bg-page`, `bg-surface`, `shadow-card`)
+- ข้อความ UI ทุกตัวอยู่ใน `apps/web/messages/{th,en}.json` และ link ภายในใช้ `Link` จาก `@/i18n/navigation`
+- server component เรียก API ด้วย `API_INTERNAL_URL` (`apps/web/src/lib/api.ts`) ส่วน browser เรียก `/api/...` แบบ same-origin
 - ทุกหน้าต้องมี loading (skeleton), empty, error และ success (toast) state
 - ค้นหาภาษาไทยใช้ `pg_trgm` + GIN เพราะ `tsvector` ตัดคำไทยไม่ได้

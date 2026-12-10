@@ -21,27 +21,57 @@ services:
       interval: 5s
       retries: 10
 
+  # S3-compatible object storage for development (stands in for Cloudflare R2).
+  # MinIO no longer publishes images, see docs/memory-bank/decisions.md ADR-008.
+  storage:
+    image: rustfs/rustfs:1.0.7
+    environment:
+      RUSTFS_ACCESS_KEY: ${STORAGE_ACCESS_KEY_ID:-markethub}
+      RUSTFS_SECRET_KEY: ${STORAGE_SECRET_ACCESS_KEY:-markethub-dev-secret}
+      RUSTFS_CONSOLE_ENABLE: "true"
+    ports: ["9000:9000", "9001:9001"]
+    volumes: [storagedata:/data]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://localhost:9000/health || wget -qO- http://localhost:9000/health || exit 1"]
+      interval: 5s
+      retries: 20
+
+  # Catches every outgoing email in development: UI at http://localhost:8025
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports: ["1025:1025", "8025:8025"]
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 5s
+      retries: 10
+
   api:
-    build: { context: ., dockerfile: apps/api/Dockerfile }
+    build: { context: ., dockerfile: apps/api/Dockerfile, args: { APP: api } }
     env_file: .env
     environment:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/web_clone_amazon
       REDIS_URL: redis://redis:6379
+      STORAGE_ENDPOINT: http://storage:9000
+      STORAGE_PUBLIC_ENDPOINT: http://localhost:9000
     ports: ["4000:4000"]
     depends_on:
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      storage: { condition: service_healthy }
     profiles: [app]
 
   worker:
-    build: { context: ., dockerfile: apps/api/Dockerfile }
-    command: ["bun", "dist/worker.js"]
+    build: { context: ., dockerfile: apps/api/Dockerfile, args: { APP: worker } }
     env_file: .env
     environment:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/web_clone_amazon
       REDIS_URL: redis://redis:6379
+      SMTP_HOST: mailpit
+    ports: ["4001:4001"]
     depends_on:
+      postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
     profiles: [app]
 
   web:
@@ -49,7 +79,9 @@ services:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
-        NEXT_PUBLIC_API_URL: http://localhost:4000
+        API_INTERNAL_URL: http://api:4000
+    environment:
+      API_INTERNAL_URL: http://api:4000
     ports: ["3000:3000"]
     depends_on: [api]
     profiles: [app]
@@ -57,3 +89,4 @@ services:
 volumes:
   pgdata:
   redisdata:
+  storagedata:

@@ -1,23 +1,16 @@
 import { Elysia } from "elysia";
-import { cors } from "@elysiajs/cors";
 import { env } from "./env";
-import { auth } from "./lib/auth";
-import { productRoutes } from "./routes/products";
+import { authPlugin } from "./lib/session";
+import { systemRoutes } from "./modules/system/routes";
+import { uploadRoutes } from "./modules/uploads/routes";
 
+// Every route lives under /api: in the browser the API shares the site's origin
+// (Next rewrites /api/* here), so cookies need no CORS.
 const app = new Elysia()
-  .use(
-    cors({
-      origin: env.webOrigin,
-      credentials: true,
-      allowedHeaders: ["Content-Type", "Authorization"],
-      methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    }),
-  )
-  // Better Auth handles everything under /api/auth/*
-  .mount(auth.handler)
-  .get("/health", () => ({ status: "ok" }))
-  .use(productRoutes)
-  .listen(env.port);
+  .use(authPlugin)
+  .use(systemRoutes)
+  .use(uploadRoutes)
+  .listen(env.PORT);
 
 console.log(`API running at http://${app.server?.hostname}:${app.server?.port}`);
 

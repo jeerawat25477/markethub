@@ -1,12 +1,6 @@
-import { betterAuth } from "better-auth";
-import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAuth } from "@repo/auth";
 import { db, schema } from "@repo/db";
 import { env } from "../env";
 
-export const auth = betterAuth({
-  baseURL: env.betterAuthUrl,
-  secret: env.betterAuthSecret,
-  trustedOrigins: [env.webOrigin],
-  database: drizzleAdapter(db, { provider: "pg", schema }),
-  emailAndPassword: { enabled: true },
-});
+// The Better Auth CLI reads this file (`auth` export) to generate packages/db/src/schema/auth.ts.
+export const auth = createAuth({ db, schema, env });
