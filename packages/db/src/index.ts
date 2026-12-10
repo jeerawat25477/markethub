@@ -8,3 +8,4 @@ if (!url) throw new Error("DATABASE_URL is not set");
 export const client = postgres(url);
 export const db = drizzle(client, { schema });
 export { schema };
+export * from "./search";

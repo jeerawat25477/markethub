@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { buildObjectKey } from "./index";
+import { buildObjectKey, publicUrl } from "./index";
 
 const UUID = "[0-9a-f-]{36}";
 const at = new Date("2026-12-10T00:00:00Z");
@@ -19,5 +19,17 @@ describe("buildObjectKey", () => {
     const key = buildObjectKey("products", "../../etc/passwd", at);
     expect(key).not.toContain("..");
     expect(key.startsWith("products/2026/12/")).toBe(true);
+  });
+});
+
+describe("publicUrl", () => {
+  test("joins the base and key without double slashes", () => {
+    expect(publicUrl("http://localhost:9000/markethub/", "public/catalog/a b.svg")).toBe(
+      "http://localhost:9000/markethub/public/catalog/a%20b.svg",
+    );
+  });
+
+  test("refuses private keys", () => {
+    expect(() => publicUrl("https://cdn.example", "uploads/user/x.png")).toThrow(/public/);
   });
 });

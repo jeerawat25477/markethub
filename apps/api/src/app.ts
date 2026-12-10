@@ -1,0 +1,12 @@
+import { Elysia } from "elysia";
+import { authPlugin } from "./lib/session";
+import { catalogRoutes } from "./modules/catalog/routes";
+import { systemRoutes } from "./modules/system/routes";
+import { uploadRoutes } from "./modules/uploads/routes";
+
+// Every route lives under /api: in the browser the API shares the site's origin
+// (Next rewrites /api/* here), so cookies need no CORS.
+// Built here without listen() so integration tests can call app.handle().
+export const app = new Elysia().use(authPlugin).use(systemRoutes).use(uploadRoutes).use(catalogRoutes);
+
+export type App = typeof app;

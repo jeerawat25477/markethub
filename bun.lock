@@ -8,6 +8,8 @@
         "@aws-sdk/client-s3": "^3.1188.0",
         "@repo/config": "workspace:*",
         "@types/bun": "latest",
+        "drizzle-orm": "^0.45.4",
+        "postgres": "^4.3.0",
         "typescript": "^5.9.3",
       },
     },
@@ -117,6 +119,8 @@
       "name": "@repo/db",
       "version": "0.1.0",
       "dependencies": {
+        "@repo/config": "workspace:*",
+        "@repo/storage": "workspace:*",
         "drizzle-orm": "^0.45.4",
         "postgres": "^4.3.0",
       },

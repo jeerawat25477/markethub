@@ -1,22 +1,67 @@
-import { Suspense } from "react";
 import { getTranslations, setRequestLocale } from "next-intl/server";
-import { SystemStatus, SystemStatusSkeleton } from "@/components/system/system-status";
+import { connection } from "next/server";
+import type { HomeResponse } from "@repo/contracts";
+import { ProductRail } from "@/components/catalog/product-rail";
+import { HeroCarousel } from "@/components/home/hero-carousel";
+import { RecentlyViewed } from "@/components/home/recently-viewed";
+import { Link } from "@/i18n/navigation";
+import { apiGet } from "@/lib/api";
+import { pickName } from "@/lib/catalog";
 
 export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const { locale } = await params;
   setRequestLocale(locale);
-  const t = await getTranslations("Home");
+  await connection();
+  const [t, home] = await Promise.all([
+    getTranslations("Home"),
+    apiGet<HomeResponse>("/api/catalog/home", { revalidate: 60 }),
+  ]);
 
   return (
-    <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-10">
-      <section className="rounded-lg bg-surface p-6 shadow-card sm:p-8">
-        <p className="text-sm font-medium text-muted-foreground">{t("eyebrow")}</p>
-        <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{t("title")}</h1>
-        <p className="mt-3 max-w-2xl text-muted-foreground">{t("body")}</p>
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-4">
+      <h1 className="sr-only">MarketHub</h1>
+      <HeroCarousel banners={home.banners} />
+
+      <section aria-labelledby="cat-title" className="rounded-lg bg-surface p-4 shadow-card">
+        <h2 id="cat-title" className="mb-3 text-lg font-bold">
+          {t("categories")}
+        </h2>
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-6">
+          {home.categories.map((c) => (
+            <li key={c.id}>
+              <Link
+                href={`/c/${c.slug}`}
+                className="flex h-full flex-col items-center justify-center gap-1 rounded-md bg-page p-3 text-center text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-cta"
+              >
+                {pickName(c.name, locale)}
+                <span className="text-xs font-normal text-muted-foreground">
+                  {c.children.slice(0, 2).map((x) => pickName(x.name, locale)).join(" · ")}
+                </span>
+              </Link>
+            </li>
+          ))}
+        </ul>
       </section>
-      <Suspense fallback={<SystemStatusSkeleton />}>
-        <SystemStatus />
-      </Suspense>
+
+      <ProductRail id="deals" title={t("flashDeals")} note={t("flashDealsNote")} products={home.flashDeals} />
+      <RecentlyViewed />
+      <ProductRail id="featured" title={t("featured")} note={t("featuredNote")} products={home.featured} />
+      <ProductRail
+        id="best"
+        title={t("bestSellers")}
+        note={t("bestSellersNote")}
+        products={home.bestSellers}
+        href="/search?sort=best_selling"
+        hrefLabel={t("seeAll")}
+      />
+      <ProductRail
+        id="new"
+        title={t("newArrivals")}
+        note={t("newArrivalsNote")}
+        products={home.newArrivals}
+        href="/search?sort=newest"
+        hrefLabel={t("seeAll")}
+      />
     </div>
   );
 }

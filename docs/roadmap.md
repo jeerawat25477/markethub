@@ -9,8 +9,8 @@
 |---|---|---|
 | Pre | Scaffold monorepo + ทดสอบ stack บน Bun | ✅ เสร็จ |
 | 0 | ปรับโครงสร้าง + infra (ข้อ 2.3) | ✅ เสร็จ |
-| 1 | Catalog + หน้าร้าน | ⬜ ถัดไป |
-| 2 | Auth + บัญชีผู้ใช้ | ⬜ |
+| 1 | Catalog + หน้าร้าน | ✅ เสร็จ |
+| 2 | Auth + บัญชีผู้ใช้ | ⬜ ถัดไป |
 | 3 | ตะกร้า + Wishlist | ⬜ |
 | 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ⬜ |
 | 5 | Seller Center | ⬜ |
@@ -33,7 +33,7 @@
 - **เงิน:** เก็บเป็นจำนวนเต็มหน่วยสตางค์ (`bigint`/`integer`) คู่กับ `currency` (ค่าเริ่มต้น `THB`) และไม่ใช้ float
   - ลำดับคำนวณ: ราคาสินค้า × จำนวน → หักส่วนลดระดับสินค้า → หักคูปองระดับร้าน/ทั้งออเดอร์ (เกลี่ยตามสัดส่วน ปัดเศษแบบ half-up ส่วนเศษที่เหลือยกให้รายการสุดท้าย) → บวกค่าส่ง → คิด VAT 7% แบบ "รวมใน" ราคา (แสดงแยกยอด)
   - คำนวณฝั่ง Server ที่เดียวใน `apps/api/src/modules/pricing`
-- **เจ้าของ Logic:** Elysia เป็นเจ้าของ business logic และการเขียน DB ทั้งหมด Next.js ทำแค่ render และเรียก API ผ่าน Eden Treaty (มี type) และไม่มี business logic ใน Server Actions
+- **เจ้าของ Logic:** Elysia เป็นเจ้าของ business logic และการเขียน DB ทั้งหมด Next.js ทำแค่ render และเรียก API ด้วย fetch ที่มี type จาก `@repo/contracts` (ADR-013) และไม่มี business logic ใน Server Actions
 - **Same-origin:** Next rewrite `/api/*` ไปที่ Elysia ทั้ง dev และ prod ทำให้ cookie ของ Better Auth อยู่ origin เดียว และไม่ต้องใช้ CORS ใน prod
 - **Contracts:** schema ใช้ TypeBox (`t` ของ Elysia) อยู่ใน `packages/contracts` ทั้ง api และ web ใช้ร่วมกัน และแยก DTO ออกจาก DB model
 - **Consistency:** สต็อกและเงินเปลี่ยนใน Postgres transaction ผ่าน conditional update (`UPDATE … WHERE available >= qty`) ทุกการเปลี่ยนแปลงต้องเขียน movement/ledger และใช้ Outbox ส่งงานเข้า BullMQ

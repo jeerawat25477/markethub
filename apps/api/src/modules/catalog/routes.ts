@@ -1,0 +1,123 @@
+import { Elysia, t } from "elysia";
+import {
+  CategoryTree,
+  ErrorResponse,
+  HomeResponse,
+  ProductCardList,
+  ProductDetail,
+  ProductsByIdsQuery,
+  SearchQuery,
+  SearchResponse,
+  SuggestResponse,
+} from "@repo/contracts";
+import { normalizeSearch } from "@repo/db/search";
+import { storage } from "../../lib/services";
+import { parseSearchFilters } from "./filters";
+import { toCategoryRef, toCategoryTree, toImage, toProductCard, toProductDetail } from "./mappers";
+import * as q from "./queries";
+
+const urlFor = (key: string) => storage.publicUrl(key);
+const cards = (rows: q.CardRowList) => rows.map((r) => toProductCard(r, urlFor));
+const facet = (rows: q.FacetRow[]) => rows.map((r) => ({ slug: r.slug, name: { th: r.nameTh, en: r.nameEn }, count: r.count }));
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const HOME_SECTION_SIZE = 8;
+
+/** Public, read-only catalog for guests and shoppers. */
+export const catalogRoutes = new Elysia({ prefix: "/api/catalog" })
+  .get("/categories", async () => toCategoryTree(await q.listCategories()), {
+    response: { 200: CategoryTree },
+  })
+  .get(
+    "/search",
+    async ({ query }) => {
+      const filters = parseSearchFilters(query);
+      const [result, category] = await Promise.all([
+        q.searchProducts(filters),
+        filters.category ? q.categoryWithParent(filters.category) : null,
+      ]);
+      return {
+        items: cards(result.items),
+        total: result.total,
+        page: filters.page,
+        pageSize: filters.pageSize,
+        category: category
+          ? {
+              ...toCategoryRef(category),
+              parent: category.pId
+                ? toCategoryRef({ id: category.pId, slug: category.pSlug!, nameTh: category.pNameTh!, nameEn: category.pNameEn! })
+                : null,
+            }
+          : null,
+        facets: {
+          categories: facet(result.facets.categories),
+          brands: facet(result.facets.brands),
+          stores: facet(result.facets.stores),
+          price: result.facets.price,
+        },
+      };
+    },
+    { query: SearchQuery, response: { 200: SearchResponse } },
+  )
+  .get(
+    "/suggest",
+    async ({ query }) => {
+      const text = normalizeSearch(query.q);
+      if (!text) return { products: [], categories: [], brands: [] };
+      const r = await q.suggest(text.split(" ").slice(0, 5), text);
+      return {
+        products: r.products.map((p) => ({ slug: p.slug, title: p.title, image: toImage(urlFor, p.imageKey, p.imageAlt || p.title) })),
+        categories: r.categories.map(toCategoryRef),
+        brands: r.brands,
+      };
+    },
+    { query: t.Object({ q: t.String({ maxLength: 100 }) }), response: { 200: SuggestResponse } },
+  )
+  .get(
+    "/products",
+    async ({ query }) => {
+      const ids = [...new Set(query.ids.split(","))].filter((id) => UUID.test(id)).slice(0, 24);
+      return cards(await q.cardsByIds(ids));
+    },
+    { query: ProductsByIdsQuery, response: { 200: ProductCardList } },
+  )
+  .get(
+    "/products/:slug",
+    async ({ params, status }) => {
+      const bundle = await q.productBySlug(params.slug);
+      if (!bundle) return status(404, { error: "Product not found" });
+      return toProductDetail(bundle, urlFor);
+    },
+    { params: t.Object({ slug: t.String({ maxLength: 200 }) }), response: { 200: ProductDetail, 404: ErrorResponse } },
+  )
+  .get("/products/:slug/related", async ({ params }) => cards(await q.relatedCards(params.slug, 8)), {
+    params: t.Object({ slug: t.String({ maxLength: 200 }) }),
+    response: { 200: ProductCardList },
+  })
+  .get(
+    "/home",
+    async () => {
+      const [banners, categories, flashDeals, featured, bestSellers, newArrivals] = await Promise.all([
+        q.activeBanners(),
+        q.listCategories(),
+        q.flashDealCards(HOME_SECTION_SIZE),
+        q.featuredCards(HOME_SECTION_SIZE),
+        q.bestSellerCards(HOME_SECTION_SIZE),
+        q.newestCards(HOME_SECTION_SIZE),
+      ]);
+      return {
+        banners: banners.map((b) => ({
+          id: b.id,
+          image: { url: urlFor(b.storageKey), alt: b.titleTh },
+          title: { th: b.titleTh, en: b.titleEn },
+          subtitle: { th: b.subtitleTh ?? "", en: b.subtitleEn ?? "" },
+          href: b.href,
+        })),
+        categories: toCategoryTree(categories),
+        flashDeals: cards(flashDeals),
+        featured: cards(featured),
+        bestSellers: cards(bestSellers),
+        newArrivals: cards(newArrivals),
+      };
+    },
+    { response: { 200: HomeResponse } },
+  );

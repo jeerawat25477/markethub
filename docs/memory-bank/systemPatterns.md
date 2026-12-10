@@ -21,7 +21,7 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 โค้ด API แยกตาม domain ไว้ใน `apps/api/src/modules/<domain>/` (catalog, cart, checkout, orders, payments, seller, admin, pricing)
 
 ## กฎความเป็นเจ้าของ
-- Elysia เป็นเจ้าของ business logic และการเขียน DB ส่วน Next ทำแค่ render และเรียก API ผ่าน Eden Treaty
+- Elysia เป็นเจ้าของ business logic และการเขียน DB ส่วน Next ทำแค่ render และเรียก API ผ่าน `apiGet<T>()` ที่มี type จาก `@repo/contracts` (ADR-013)
 - Server Actions และ Client Components ต้องไม่แตะ DB หรือ secret
 - Request/response schema อยู่ใน `packages/contracts` (TypeBox / `t` ของ Elysia) และ DTO ต้องแยกจาก Drizzle model
 - Same-origin: Next rewrite `/api/*` → api ทั้ง dev และ prod ทำให้ cookie ของ Better Auth อยู่ origin เดียว
@@ -55,6 +55,10 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - ทุก route อยู่ใต้ `/api` และแยกเป็น `apps/api/src/modules/<domain>/routes.ts`
 - route ที่ต้องล็อกอินใช้ `{ auth: true }` (macro จาก `authPlugin` ใน `apps/api/src/lib/session.ts`) แล้วได้ `user`/`session` มาใน handler
 - body/response schema import จาก `@repo/contracts` ไม่ประกาศไว้ใน route
+- module แยกไฟล์: `routes.ts` (HTTP), `queries.ts` (SQL), `mappers.ts` (DB row → DTO, pure และมี unit test) และ `filters.ts` ถ้ามี query ซับซ้อน ดู `modules/catalog` เป็นตัวอย่าง
+- route สาธารณะของ catalog ต้องแสดงเฉพาะ `status='active'`, `deleted_at is null` และร้าน `active` (`VISIBLE` ใน `queries.ts`)
+- ราคาที่ผู้ซื้อจ่าย = flash deal ที่กำลังมีผล (ถ้าต่ำกว่าราคาปกติ) ไม่งั้นราคา variant (`effectivePrice` ใน `mappers.ts`) และราคาในการ์ด = variant ที่ถูกที่สุด
+- integration test ชื่อ `*.integration.test.ts` เรียก `app.handle()` (`apps/api/src/app.ts`) และรันด้วย `bun run test:integration` ซึ่งสร้างฐาน `<db>_test` ใหม่ทุกครั้ง
 - env ของแต่ละ app ประกอบจากกลุ่มใน `@repo/config` ด้วย `T.Composite` แล้ว `parseEnv` จะ fail ทันทีตอน start ถ้าค่าผิด
 
 ## UI
@@ -63,5 +67,9 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - แบรนด์ (ชื่อ/โลโก้/ข้อมูลบริษัท) อยู่ใน `apps/web/src/config/brand.ts` ส่วนสีอยู่ใน token `--mh-*` บนสุดของ `globals.css` (utility เช่น `bg-header`, `text-cta`, `bg-page`, `bg-surface`, `shadow-card`)
 - ข้อความ UI ทุกตัวอยู่ใน `apps/web/messages/{th,en}.json` และ link ภายในใช้ `Link` จาก `@/i18n/navigation`
 - server component เรียก API ด้วย `API_INTERNAL_URL` (`apps/web/src/lib/api.ts`) ส่วน browser เรียก `/api/...` แบบ same-origin
-- ทุกหน้าต้องมี loading (skeleton), empty, error และ success (toast) state
+- ทุกหน้าต้องมี loading (skeleton), empty, error และ success (toast) state ยกเว้นหน้าที่ต้องตอบ 404 จริงซึ่งไม่ใช้ `loading.tsx` (ADR-014)
+- filter/sort/page ของ listing อยู่ใน URL ทั้งหมด (`readListingParams`/`listingHref`/`toApiQuery` ใน `apps/web/src/lib/catalog.ts`) โดยราคาใน URL เป็นบาท ส่วนใน API เป็นสตางค์
+- รูปใน storage ที่อยู่ใต้ `public/` อ่านได้ตรงผ่าน `STORAGE_PUBLIC_URL` และแสดงด้วย `ProductImage` (SVG ไม่ผ่าน optimizer)
+- ห้ามมีปุ่มที่กดแล้วไม่เกิดผล: ฟีเจอร์ที่ยังไม่ทำ (ตะกร้า) แสดงเป็นข้อความธรรมดา
+- ข้อมูลที่เก็บใน browser: ประวัติค้นหา (`mh:search-history`) และสินค้าที่ดูล่าสุด (`mh:recently-viewed`) ใน localStorage
 - ค้นหาภาษาไทยใช้ `pg_trgm` + GIN เพราะ `tsvector` ตัดคำไทยไม่ได้

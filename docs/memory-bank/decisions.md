@@ -55,3 +55,28 @@
 
 ## ADR-011 · 2026-12-10 · Dockerfile เดียวสำหรับ api และ worker
 - **ตัดสินใจ:** `apps/api/Dockerfile` รับ build arg `APP=api|worker` เพราะทั้งคู่เป็น Bun bundle ที่ build เหมือนกัน
+
+## ADR-012 · 2026-12-10 · ค้นหาภาษาไทยด้วย ILIKE บน trigram index
+- **บริบท:** ภาษาไทยไม่มีช่องว่างระหว่างคำ `tsvector` จึงตัดคำไม่ได้ ต้องหาแบบ substring ("ยืด" ต้องเจอ "เสื้อยืด")
+- **Spike (Postgres 18, locale `en_US.utf8`):**
+  - `show_trgm('เสื้อยืดคอกลม')` ได้ 14 trigram (pg_trgm นับอักษรไทยเป็นตัวอักษรของคำ)
+  - ข้อมูล 5,000 แถว: `ILIKE '%เสื้อ%'` ใช้ Bitmap Index Scan บน GIN `gin_trgm_ops` ได้ 1.7 ms และ `'%หูฟัง%'` ได้ 0.85 ms
+  - `word_similarity('เสื้อเชิ้ต', …)` จัดอันดับได้ถูก
+- **ตัดสินใจ:**
+  - คอลัมน์ `products.search_text` = title + brand + ทุก SKU + ชื่อหมวด (ไทย/อังกฤษ) แบบ lower-case NFC (`buildSearchText` ใน `packages/db/src/search.ts`) และ GIN `gin_trgm_ops`
+  - ค้นหาแยกคำค้นด้วยช่องว่าง และทุกคำต้องเจอ (AND, `ILIKE '%term%'`) โดย escape `%` `_` `\`
+  - จัดอันดับ: title ตรงทั้งหมด > title ขึ้นต้นด้วยคำค้น > title มีคำค้น > เจอแค่ใน field อื่น > `word_similarity` > ยอดขาย
+  - API เป็นผู้คำนวณ `search_text` ตอนเขียนสินค้า (ไม่ใช้ trigger เพื่อให้ logic อยู่ใน api) และ Phase 5 (Seller Center) ต้องเรียก `buildSearchText` ทุกครั้งที่แก้สินค้า
+- **ข้อจำกัด:** ไม่มีการตัดคำหรือคำพ้อง เช่น "ทีเชิ้ต" จะไม่เจอ "เสื้อยืด" และคำค้นที่สั้นกว่า 3 ตัวอักษรใช้ index ไม่ได้ (ยังถูกต้อง แต่เป็น scan)
+
+## ADR-013 · 2026-12-10 · web เรียก API ด้วย fetch ที่มี type จาก contracts (ไม่ใช้ Eden Treaty)
+- **ตัดสินใจ:** `apiGet<T>()` ใน `apps/web/src/lib/api.ts` โดย `T` มาจาก `@repo/contracts` (TypeBox `Static<>`) ซึ่งเป็น schema เดียวกับที่ API ใช้ validate response
+- **เหตุผล:** Eden ต้องให้ web import type จาก source ของ api ซึ่งดึง Bun types, Drizzle และ env ของ api เข้ามาใน typecheck ของ Next ส่วน contracts เป็นแหล่งเดียวของ schema อยู่แล้ว
+- **ผล:** แก้แทนที่ข้อความ "Eden Treaty" ใน roadmap/systemPatterns แล้ว ส่วน route ใหม่ต้องประกาศ request/response ใน contracts ก่อนเสมอ
+
+## ADR-014 · 2026-12-10 · หน้า catalog render ต่อ request แต่ cache ข้อมูล
+- **ตัดสินใจ:**
+  - ทุกหน้าที่เรียก API จะเรียก `await connection()` ก่อน ทำให้ `next build` ไม่ต้องให้ API รันอยู่ (build ใน Docker ได้)
+  - ข้อมูลใช้ data cache ของ fetch: home/PDP/category `revalidate: 60`, categories 300 และ search `no-store`
+  - หน้า PDP และ category **ไม่มี `loading.tsx`** เพราะถ้า stream ก่อน status จะเป็น 200 แม้เรียก `notFound()` (ดู docs `loading.md#status-codes`) ส่วน `/search` มี skeleton เพราะไม่เคย 404
+- **ยังไม่เปิด `cacheComponents`** (โปรเจกต์ใช้ caching model เดิมตั้งแต่ Phase 0) ถ้าจะเปิดต้องเขียน ADR ใหม่

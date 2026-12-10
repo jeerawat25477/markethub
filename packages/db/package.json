@@ -5,18 +5,22 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./schema": "./src/schema/index.ts"
+    "./schema": "./src/schema/index.ts",
+    "./search": "./src/search.ts"
   },
   "scripts": {
     "db:generate": "bun --env-file=../../.env --bun drizzle-kit generate",
     "db:migrate": "bun --env-file=../../.env --bun drizzle-kit migrate",
     "db:push": "bun --env-file=../../.env --bun drizzle-kit push",
     "db:studio": "bun --env-file=../../.env --bun drizzle-kit studio",
-    "typecheck": "bun --bun tsc --noEmit"
+    "typecheck": "bun --bun tsc --noEmit",
+    "db:seed": "bun --env-file=../../.env src/seed/index.ts"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
-    "postgres": "^4.3.0"
+    "postgres": "^4.3.0",
+    "@repo/config": "workspace:*",
+    "@repo/storage": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "latest",

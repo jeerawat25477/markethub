@@ -40,10 +40,18 @@
 - **schema ของ Better Auth (`packages/db/src/schema/auth.ts`) ถูก generate** เมื่อเพิ่ม plugin ให้ generate ใหม่ด้วยคำสั่งใน README อย่าแก้มือ
 - **MinIO ไม่มี image ให้ pull แล้ว** (Docker Hub และ quay) จึงใช้ RustFS แทน (ADR-008) และ `docker manifest inspect` ให้ผลไม่แน่นอน ต้องใช้ `docker pull` จริงเพื่อเช็ค
 - **Next 16 เปลี่ยน `middleware.ts` เป็น `proxy.ts`** (`apps/web/src/proxy.ts`) และ rewrite ใน `next.config.ts` ถูกอ่านตอน build จึงต้องส่ง `API_INTERNAL_URL` เป็น build arg ใน Docker
-- **Next โหลด `.env` จาก `apps/web` เท่านั้น** ไม่ใช่ root ตอนนี้ web ใช้แค่ `API_INTERNAL_URL` ที่มีค่า default อยู่แล้ว
+- **Next โหลด `.env` จาก `apps/web` เท่านั้น** ไม่ใช่ root ตอนนี้ web ใช้ `API_INTERNAL_URL` (มี default) และ `STORAGE_PUBLIC_URL` (ถ้าไม่ตั้งก็แค่ไม่ optimize รูปจาก storage ส่วน SVG ไม่ optimize อยู่แล้ว)
 - **รัน Playwright ผ่าน `node node_modules/@playwright/test/cli.js`** เพราะ shim .exe ใช้ไม่ได้ (script `e2e` ทำให้แล้ว) และการติดตั้ง browser ครั้งแรกใช้คำสั่งใน README
-- **`bun test` จับไฟล์ `*.spec.ts` ด้วย** script `test` จึงจำกัดไว้แค่ `packages apps/api apps/worker` เพื่อไม่ให้ไปรัน Playwright
+- **`bun test` จับไฟล์ `*.spec.ts` ด้วย** script `test` จึงจำกัดไว้แค่ `packages apps/api apps/worker apps/web/src` เพื่อไม่ให้ไปรัน Playwright (ใน `apps/web/e2e`)
 - **TypeBox ไม่รู้จัก `format: "email"`** ถ้าไม่ได้ import Elysia (เช่นใน worker หรือ test) จึงลงทะเบียน format ไว้ใน `packages/contracts/src/formats.ts` และ `packages/queue`
+- **Elysia coerce แค่ `T.Number` ใน query string ไม่ coerce `T.Integer`** query ที่เป็นตัวเลขใน contracts จึงใช้ `T.Number` แล้วให้ API ปัดลงเอง (`filters.ts`) ถ้าใช้ Integer จะได้ 422 "Expected integer"
+- **drizzle-kit generate ถามแบบ interactive ว่า "rename หรือ create"** เมื่อลบตารางแล้วเพิ่มตารางชื่อใหม่ในรอบเดียว และใช้ไม่ได้ใน shell ที่ไม่มี TTY ให้แยกเป็น 2 migration (ลบก่อน แล้วค่อยเพิ่ม) ส่วน migration ที่เขียนเองใช้ `drizzle-kit generate --custom --name …`
+- **`notFound()` หลังเริ่ม stream ได้ status 200** ถ้า route มี `loading.tsx` หรือ Suspense ครอบส่วนที่เรียก notFound (ADR-014)
+- **`next dev` ค้างเมื่อ Playwright เปิด browser ขนานกันหลายตัว** (compile route ตอนเข้าครั้งแรก) จึงจำกัด workers = 2 ตอนใช้ dev server และรันเต็มที่เมื่อมี `E2E_BASE_URL` (production build/Docker)
+- **E2E กับ origin อื่นที่ไม่ใช่ `APP_URL`** (เช่น `next start -p 3100`) เทส upload จะ fail เพราะ storage CORS อนุญาตแค่ `APP_URL` ไม่ใช่ bug
+- **eslint (React Compiler) ห้าม `setState` ตรง ๆ ใน `useEffect`** ค่าจาก browser (นาฬิกา, matchMedia) ใช้ `useSyncExternalStore` (`apps/web/src/hooks/use-browser.ts`) และค่าที่ต้อง sync ตาม prop ใช้รูปแบบ "เก็บ prop ก่อนหน้าใน state"
+- **Base UI NavigationMenu render panel ใน portal นอก `<nav>`** test ต้องหา link จาก `page` ไม่ใช่จาก nav
+- **Checkbox ของ Base UI เป็น `<span role=checkbox>`** การห่อด้วย `<label>` ไม่ได้ตั้งชื่อให้ ต้องใส่ `aria-label` เอง
 - **`Intl.NumberFormat` ใช้ non-breaking space** (`\u00a0`) ใน "THB 1,299.00" ถ้าเทียบ string ใน test ต้องใช้ตัวนี้
 
 ## บัญชีและ secret

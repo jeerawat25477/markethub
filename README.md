@@ -44,6 +44,7 @@ bun install
 cp .env.example .env     # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
 bun run infra:up         # Postgres 18, Redis 8, RustFS, Mailpit + creates the bucket
 bun run db:migrate
+bun run db:seed          # sample catalog: 63 products, generated SVG images (safe to re-run)
 bun run dev              # web + api + worker
 ```
 
@@ -85,7 +86,9 @@ bun run db:studio     # browse data
 bun run typecheck
 bun run --filter web lint
 bun run test          # unit tests
-bun run e2e           # Playwright; needs `bun run infra:up`, starts dev servers if they are not running
+bun run test:integration  # API tests on a fresh <db>_test database (migrated + seeded)
+bun run e2e           # Playwright; needs `bun run infra:up` + `bun run db:seed`, starts dev servers if they are not running
+                      # E2E_BASE_URL=http://localhost:3000 runs against an already running build (e.g. Docker) instead
 bun run build
 ```
 

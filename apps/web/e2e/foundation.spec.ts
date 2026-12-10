@@ -5,20 +5,19 @@ import { expect, test } from "@playwright/test";
 const MAILPIT = "http://localhost:8025";
 const uniqueEmail = (tag: string) => `e2e-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
 
-test("home is Thai by default and every system check is healthy", async ({ page }) => {
-  await page.goto("/");
+test("the site is Thai by default and every system check is healthy", async ({ page }) => {
+  await page.goto("/status");
   await expect(page.locator("html")).toHaveAttribute("lang", "th");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("MarketHub กำลังเตรียมเปิดร้าน");
   for (const name of ["database", "redis", "storage", "worker"]) {
     await expect(page.locator(`[data-check="${name}"]`)).toHaveAttribute("data-ok", "true");
   }
 });
 
 test("language switcher moves between Thai and English", async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/status");
   await page.getByRole("navigation", { name: "ภาษา" }).getByRole("link", { name: "EN" }).click();
-  await expect(page).toHaveURL(/\/en$/);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("MarketHub is getting ready to open");
+  await expect(page).toHaveURL(/\/en\/status$/);
+  await expect(page.getByRole("heading", { name: "System status" })).toBeVisible();
   await page.getByRole("navigation", { name: "Language" }).getByRole("link", { name: "ไทย" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "th");
 });

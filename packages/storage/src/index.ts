@@ -29,6 +29,12 @@ export function createStorage(env: Env) {
     presignDownload(key: string, expiresIn = 3600) {
       return signer.presign(key, { method: "GET", expiresIn });
     },
+    /** Browser URL for a key under public/ (served without signing). */
+    publicUrl(key: string) {
+      return publicUrl(env.STORAGE_PUBLIC_URL, key);
+    },
+    write: (key: string, data: string | Uint8Array, contentType: string) =>
+      client.write(key, data, { type: contentType }),
     exists: (key: string) => client.exists(key),
     delete: (key: string) => client.delete(key),
     /** Round-trips a tiny object to prove credentials and bucket work. */
@@ -41,6 +47,13 @@ export function createStorage(env: Env) {
 }
 
 export type Storage = ReturnType<typeof createStorage>;
+
+export const PUBLIC_PREFIX = "public/";
+
+export function publicUrl(base: string, key: string): string {
+  if (!key.startsWith(PUBLIC_PREFIX)) throw new Error(`Only keys under "${PUBLIC_PREFIX}" have a public URL: ${key}`);
+  return `${base.replace(/\/+$/, "")}/${key.split("/").map(encodeURIComponent).join("/")}`;
+}
 
 /** `products/2026/12/<uuid>-red-shirt.jpg`: unique, URL-safe, grouped by month. */
 export function buildObjectKey(prefix: string, filename: string, now = new Date()): string {

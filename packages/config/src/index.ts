@@ -15,6 +15,8 @@ export const StorageEnv = T.Object({
   STORAGE_ENDPOINT: T.String({ pattern: "^https?://" }),
   /** Endpoint the browser can reach, used to sign upload URLs. Defaults to STORAGE_ENDPOINT. */
   STORAGE_PUBLIC_ENDPOINT: T.Optional(T.String({ pattern: "^https?://" })),
+  /** Base URL for objects under public/ (dev: <endpoint>/<bucket>, prod: the R2 public domain). */
+  STORAGE_PUBLIC_URL: T.String({ pattern: "^https?://" }),
   STORAGE_REGION: T.String({ default: "auto" }),
   STORAGE_BUCKET: T.String({ minLength: 3 }),
   STORAGE_ACCESS_KEY_ID: T.String({ minLength: 1 }),

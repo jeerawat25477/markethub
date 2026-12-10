@@ -6,6 +6,7 @@ import {
   CreateBucketCommand,
   HeadBucketCommand,
   PutBucketCorsCommand,
+  PutBucketPolicyCommand,
   S3Client,
 } from "@aws-sdk/client-s3";
 import { AuthEnv, parseEnv, StorageEnv, T } from "@repo/config";
@@ -46,3 +47,22 @@ await s3.send(
   }),
 );
 console.log(`CORS set for ${env.APP_URL}`);
+
+// Anyone may read objects under public/ (product images, banners); everything else stays private.
+await s3.send(
+  new PutBucketPolicyCommand({
+    Bucket,
+    Policy: JSON.stringify({
+      Version: "2012-10-17",
+      Statement: [
+        {
+          Effect: "Allow",
+          Principal: { AWS: ["*"] },
+          Action: ["s3:GetObject"],
+          Resource: [`arn:aws:s3:::${Bucket}/public/*`],
+        },
+      ],
+    }),
+  }),
+);
+console.log("public read enabled for public/*");
