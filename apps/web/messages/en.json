@@ -27,7 +27,10 @@
     "profile": "Profile",
     "addresses": "Address book",
     "signOut": "Sign out",
-    "signedOut": "You're signed out"
+    "signedOut": "You're signed out",
+    "cart": "Cart",
+    "cartCount": "{count, plural, =0 {Cart is empty} one {Cart, # item} other {Cart, # items}}",
+    "wishlist": "Wishlist"
   },
   "Status": {
     "title": "System status",
@@ -85,7 +88,6 @@
     "soldBy": "Sold by",
     "brand": "Brand",
     "shippingNote": "Shipping is calculated at checkout",
-    "cartComing": "Ordering opens soon",
     "description": "Description",
     "specs": "Specifications",
     "sku": "SKU",
@@ -101,7 +103,21 @@
     "closeZoom": "Close",
     "notFoundTitle": "Product not found",
     "notFoundBody": "It may have been removed, or the link is wrong",
-    "backHome": "Back to home"
+    "backHome": "Back to home",
+    "quantity": "Quantity",
+    "addToCart": "Add to cart",
+    "adding": "Adding…",
+    "added": "Added to cart",
+    "addedCapped": "Added {added} (up to {max} per item)",
+    "alreadyFull": "You already have the most of this item allowed",
+    "viewCart": "View cart",
+    "addFailed": "Couldn't add to cart. Please try again",
+    "soldOutCannotAdd": "Out of stock",
+    "wishlistAdd": "Add to wishlist",
+    "wishlistRemove": "Remove from wishlist",
+    "wishlistAdded": "Added to your wishlist",
+    "wishlistRemoved": "Removed from your wishlist",
+    "checkoutSoon": "Checkout opens in the next phase"
   },
   "Listing": {
     "searchTitle": "Results for “{q}”",
@@ -277,7 +293,9 @@
     "postalCode": "Postal code",
     "makeDefault": "Use as default address",
     "loadError": "Couldn't load this",
-    "retry": "Try again"
+    "retry": "Try again",
+    "wishlistCard": "Wishlist",
+    "wishlistCardBody": "Products saved for later"
   },
   "Help": {
     "title": "Help centre",
@@ -316,5 +334,53 @@
         ]
       }
     }
+  },
+  "Cart": {
+    "title": "Shopping cart",
+    "metaTitle": "Shopping cart",
+    "empty": "Your cart is empty",
+    "emptyBody": "Browse products and tap “Add to cart” to see them here",
+    "startShopping": "Start shopping",
+    "soldBy": "Sold by {name}",
+    "quantity": "Quantity",
+    "quantityOf": "Quantity of {title}",
+    "decrease": "Decrease quantity of {title}",
+    "increase": "Increase quantity of {title}",
+    "remove": "Remove",
+    "removeLabel": "Remove {title} from cart",
+    "removed": "Removed {title} from your cart",
+    "lineTotal": "Total",
+    "priceChanged": "Price changed from {from} to {to}",
+    "acknowledge": "OK, got it",
+    "insufficient": "Only {count} left; you'll be charged for {count}. You can change the quantity",
+    "outOfStock": "Out of stock; not included in the total",
+    "unavailable": "No longer available; not included in the total",
+    "issuesTitle": "Some items need your attention",
+    "issuesBody": "Prices or stock changed since you added them",
+    "summary": "Order summary",
+    "items": "{count, plural, one {# item} other {# items}}",
+    "subtotal": "Items",
+    "discount": "Flash deal discount",
+    "total": "Total",
+    "totalNote": "Shipping and coupons are worked out at checkout",
+    "checkoutSoon": "Checkout opens in the next phase",
+    "updateFailed": "Couldn't update your cart. Please try again",
+    "errors": {
+      "out_of_stock": "Out of stock",
+      "unavailable": "No longer available",
+      "not_found": "This item is no longer in your cart"
+    }
+  },
+  "Wishlist": {
+    "title": "Wishlist",
+    "empty": "Your wishlist is empty",
+    "emptyBody": "Tap the heart on a product page to save it for later",
+    "moveToCart": "Move to cart",
+    "moved": "Moved {title} to your cart",
+    "remove": "Remove",
+    "removeLabel": "Remove {title} from your wishlist",
+    "outOfStock": "Out of stock",
+    "unavailable": "No longer available",
+    "count": "{count, plural, one {# item} other {# items}}"
   }
 }

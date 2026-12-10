@@ -42,6 +42,7 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - จ่ายสำเร็จหลังการจองหมดอายุ: ลองจองใหม่ ถ้าไม่ได้ให้ refund อัตโนมัติ
 - Redis lock ใช้เสริมได้ แต่ห้ามเป็นกลไกเดียวที่กันสต็อกติดลบ
 - งาน async ส่งผ่าน **Outbox**: เรียก `enqueueOutbox(type, payload, tx)` (`apps/api/src/lib/outbox.ts`) ใน transaction เดียวกับข้อมูล แล้ว dispatcher จึงส่งต่อเข้า BullMQ
+  - งานตามเวลา (ไม่ผ่าน outbox) อยู่ในคิว `maintenance` (`apps/worker/src/jobs/maintenance.ts`) เพิ่มชื่องานใน `JOBS` และ `upsertJobScheduler`
   - เพิ่มงานใหม่ทำ 3 ขั้น: เพิ่ม route ใน `OUTBOX_ROUTES` (`packages/queue`) → เขียน worker ใน `apps/worker/src/jobs/` → start ใน `apps/worker/src/index.ts`
 - การสร้าง order และการจ่ายเงินใช้ header `Idempotency-Key` ร่วมกับตาราง `idempotency_keys`
 

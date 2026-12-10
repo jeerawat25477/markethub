@@ -8,6 +8,8 @@ if (!FormatRegistry.Has("email")) FormatRegistry.Set("email", (v) => /^[^\s@]+@[
 
 export const QUEUES = {
   email: "email",
+  /** Scheduled housekeeping (repeatable jobs). */
+  maintenance: "maintenance",
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 

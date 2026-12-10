@@ -1,6 +1,6 @@
 # ER Diagram
 
-> สร้างจาก schema จริงใน Postgres หลัง migration `0006` (Phase 2, 2026-12-10) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
+> สร้างจาก schema จริงใน Postgres หลัง migration `0007` (Phase 3, 2026-12-10) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
 > ตารางอยู่ใน `packages/db/src/schema/` · `auth.ts` generate จาก Better Auth CLI ห้ามแก้มือ
 
 **อ่านอย่างไร:** `PK` primary key · `FK` foreign key · `UK` unique · `"nullable"` = เว้นว่างได้ · เส้น `A ||--o{ B` = A หนึ่งแถวมี B ได้หลายแถว (ชื่อบนเส้นคือคอลัมน์ FK)
@@ -10,7 +10,9 @@
 - เงินทุกช่องเป็นจำนวนเต็มหน่วยสตางค์ + `currency` (`systemPatterns.md`)
 - ตาราง auth ใช้ `timestamp` (ไม่มี tz) ตามที่ Better Auth generate แต่ทุก connection ตั้ง `TimeZone=UTC` จึงเก็บเป็น UTC เสมอ ตารางของเราเองใช้ `timestamptz` (ADR-020)
 - `addresses`: มี default ได้ 1 ที่ต่อ user (partial unique index `addresses_one_default_idx`) และลบแบบ soft delete (`deleted_at`)
+- `cart_items` มีแถวเดียวต่อ `(cart_id, variant_id)` (เพิ่มซ้ำ/merge จะบวกจำนวน) จำนวน 1–10 · `carts` เป็นของ user หรือของ guest (`guest_token_hash`) อย่างใดอย่างหนึ่ง (check `carts_owner_chk`)
 - `geo_subdistricts.search_text` มี GIN trigram index ไว้ค้นหาชื่อ/รหัสไปรษณีย์
+
 
 ## Auth (Better Auth)
 
@@ -265,6 +267,48 @@ erDiagram
   categories ||--o{ products : "category_id"
   brands ||--o{ products : "brand_id"
   user ||--o{ stores : "owner_user_id"
+```
+
+## ตะกร้าและรายการโปรด
+
+```mermaid
+erDiagram
+  carts {
+    uuid id PK
+    text user_id FK,UK "nullable"
+    text guest_token_hash UK "nullable"
+    timestamptz expires_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  cart_items {
+    uuid id PK
+    uuid cart_id FK,UK
+    uuid variant_id FK,UK
+    integer quantity
+    integer price_seen_amount
+    text currency
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  wishlists {
+    uuid id PK
+    text user_id FK,UK
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  wishlist_items {
+    uuid id PK
+    uuid wishlist_id FK,UK
+    uuid variant_id FK,UK
+    timestamptz created_at
+  }
+  carts ||--o{ cart_items : "cart_id"
+  product_variants ||--o{ cart_items : "variant_id"
+  user ||--o{ carts : "user_id"
+  wishlists ||--o{ wishlist_items : "wishlist_id"
+  product_variants ||--o{ wishlist_items : "variant_id"
+  user ||--o{ wishlists : "user_id"
 ```
 
 ## ไฟล์และงานเบื้องหลัง

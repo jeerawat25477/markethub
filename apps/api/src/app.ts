@@ -1,10 +1,12 @@
 import { Elysia } from "elysia";
 import { authPlugin } from "./lib/session";
 import { accountRoutes } from "./modules/account/routes";
+import { cartRoutes } from "./modules/cart/routes";
 import { catalogRoutes } from "./modules/catalog/routes";
 import { geoRoutes } from "./modules/geo/routes";
 import { systemRoutes } from "./modules/system/routes";
 import { uploadRoutes } from "./modules/uploads/routes";
+import { wishlistRoutes } from "./modules/wishlist/routes";
 
 // Every route lives under /api: in the browser the API shares the site's origin
 // (Next rewrites /api/* here), so cookies need no CORS.
@@ -12,6 +14,8 @@ import { uploadRoutes } from "./modules/uploads/routes";
 export const app = new Elysia()
   .use(authPlugin).use(systemRoutes).use(uploadRoutes).use(catalogRoutes)
   .use(geoRoutes)
-  .use(accountRoutes);
+  .use(accountRoutes)
+  .use(cartRoutes)
+  .use(wishlistRoutes);
 
 export type App = typeof app;

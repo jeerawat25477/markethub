@@ -8,6 +8,7 @@ const ITEMS = [
   { href: "/account", key: "overview" },
   { href: "/account/profile", key: "profileCard" },
   { href: "/account/addresses", key: "addressesCard" },
+  { href: "/account/wishlist", key: "wishlistCard" },
 ] as const;
 
 export function AccountNav({ label }: { label: string }) {

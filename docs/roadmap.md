@@ -11,8 +11,8 @@
 | 0 | ปรับโครงสร้าง + infra (ข้อ 2.3) | ✅ เสร็จ |
 | 1 | Catalog + หน้าร้าน | ✅ เสร็จ |
 | 2 | Auth + บัญชีผู้ใช้ | ✅ เสร็จ |
-| 3 | ตะกร้า + Wishlist | ⬜ ถัดไป |
-| 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ⬜ |
+| 3 | ตะกร้า + Wishlist | ✅ เสร็จ |
+| 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ⬜ ถัดไป |
 | 5 | Seller Center | ⬜ |
 | 6 | หลังการขาย + Ledger | ⬜ |
 | 7 | Admin Dashboard | ⬜ |

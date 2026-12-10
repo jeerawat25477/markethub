@@ -1,44 +1,13 @@
 import type { ImageDto, ProductCard, ProductDetail } from "@repo/contracts";
+import { effectivePrice, type PriceInput } from "../pricing";
+
+export { effectivePrice, type PriceInput };
 
 /**
  * DB rows → DTOs. Pure functions: no I/O, so pricing rules can be unit tested.
  * `publicUrl` turns a storage key into a browser URL.
  */
 export type UrlFor = (storageKey: string) => string;
-
-type Money = { amount: number; currency: "THB" };
-
-export type PriceInput = {
-  priceAmount: number;
-  compareAtAmount: number | null;
-  currency: string;
-  dealAmount: number | null;
-  dealEndsAt: Date | string | null;
-};
-
-/**
- * The price a buyer pays now. A running flash deal wins; the struck-through
- * price is then the variant's compare-at price if higher, else its normal price.
- * A deal at or above the normal price is ignored (bad data must not raise a price).
- */
-export function effectivePrice(v: PriceInput): { price: Money; compareAt: Money | null; dealEndsAt: string | null } {
-  const currency = "THB" as const;
-  if (v.currency !== currency) throw new Error(`Unsupported currency ${v.currency}`);
-  const dealApplies = v.dealAmount !== null && v.dealAmount < v.priceAmount && v.dealEndsAt !== null;
-  if (dealApplies) {
-    const was = Math.max(v.priceAmount, v.compareAtAmount ?? 0);
-    return {
-      price: { amount: v.dealAmount!, currency },
-      compareAt: { amount: was, currency },
-      dealEndsAt: new Date(v.dealEndsAt!).toISOString(),
-    };
-  }
-  return {
-    price: { amount: v.priceAmount, currency },
-    compareAt: v.compareAtAmount !== null && v.compareAtAmount > v.priceAmount ? { amount: v.compareAtAmount, currency } : null,
-    dealEndsAt: null,
-  };
-}
 
 /** rating_avg is stored ×100 as an integer. */
 export const toRating = (avg: number, count: number) => ({ average: count > 0 ? avg / 100 : 0, count });

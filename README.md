@@ -63,6 +63,8 @@ Or one at a time: `bun run dev:web`, `bun run dev:api`, `bun run dev:worker`.
 
 **Accounts:** sign-up sends a verification email (open it in Mailpit); sign-in is blocked until the link is clicked. Auth endpoints are rate limited per client IP, read from `x-forwarded-for` behind the proxies listed in `AUTH_TRUSTED_PROXIES` (CIDRs). In production set it to your reverse proxy's addresses, or every visitor shares one limit.
 
+**Cart:** guests get an httpOnly `mh.cart` cookie (30 days); signing in merges that cart into the member's cart. The worker's `maintenance` queue deletes expired guest carts daily at 03:00 UTC.
+
 Send a test email through the whole chain (API → outbox → BullMQ → worker → Mailpit):
 
 ```bash

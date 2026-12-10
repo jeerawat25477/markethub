@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { MapPin, Package, UserRound } from "lucide-react";
+import { MapPin, Package, UserRound, Heart } from "lucide-react";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { requireMe } from "@/lib/session";
@@ -16,6 +16,7 @@ export default async function AccountPage() {
   const cards = [
     { href: "/account/profile", icon: UserRound, title: t("profileCard"), body: t("profileCardBody") },
     { href: "/account/addresses", icon: MapPin, title: t("addressesCard"), body: t("addressesCardBody") },
+    { href: "/account/wishlist", icon: Heart, title: t("wishlistCard"), body: t("wishlistCardBody") },
   ] as const;
   return (
     <div className="flex flex-col gap-6">

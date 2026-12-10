@@ -63,6 +63,10 @@
 - **`getByRole("alert")` ใน Playwright เจอ `#__next-route-announcer__` ด้วย** ให้ filter ด้วยข้อความ
 - **ESLint (react-hooks) ถือว่า fixture ของ Playwright ที่ชื่อ `use` เป็น React hook** ตั้งชื่อ callback ว่า `provide` แทน
 - **`TaskStop` ของ `bun run dev` ไม่ฆ่า process ลูก** (next/api/worker ยังถือ port 3000/4000/4001) ก่อน `docker compose --profile app up` ต้องหยุด process เหล่านั้นด้วย PID
+- **ตัวเลขใน badge ตะกร้าโหลดหลัง hydrate** test ที่อ่านค่าก่อนเพิ่มของต้องรอให้เป็นตัวเลขก่อน (`toHaveText(/^\d+$/)`) ไม่งั้นได้ค่าว่างแล้วนับผิด
+- **E2E ที่มีหลาย session และหลายหน้า เกิน 30 วิ กับ `next dev`** (compile ตอนเข้าครั้งแรก) ใช้ `test.slow()` แทนการเพิ่ม timeout ทั้งชุด
+- **งานที่ต้องทำหลัง login** ใช้ Better Auth `hooks.after` + `ctx.context.newSession` (ครอบ auto sign-in หลังยืนยันอีเมลด้วย) ส่วน `databaseHooks.session.create` ไม่เห็น cookie ของ request
+- **งานตามเวลาใน BullMQ 6** ใช้ `queue.upsertJobScheduler(id, { pattern, tz })` ตอน worker start (หลาย instance ได้ schedule เดียว) ไม่ใช้ `repeat` แบบเก่า
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ

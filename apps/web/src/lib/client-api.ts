@@ -1,7 +1,7 @@
 /** Browser calls to our API (same origin, session cookie included). */
 export type ApiResult<T> = { data: T; error: null } | { data: null; error: { code: string | null; status: number } };
 
-export async function apiSend<T>(method: "GET" | "POST" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<ApiResult<T>> {
+export async function apiSend<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown): Promise<ApiResult<T>> {
   try {
     const res = await fetch(path, {
       method,

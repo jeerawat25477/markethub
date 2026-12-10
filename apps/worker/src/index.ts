@@ -4,9 +4,10 @@ import { createRedis } from "@repo/queue";
 import type { HealthResponse } from "@repo/contracts";
 import { env } from "./env";
 import { startEmailWorker } from "./jobs/email";
+import { startMaintenanceWorker } from "./jobs/maintenance";
 import { startOutboxDispatcher } from "./outbox";
 
-const workers = [startEmailWorker()];
+const workers = [startEmailWorker(), await startMaintenanceWorker()];
 const dispatcher = startOutboxDispatcher();
 const redis = createRedis(env.REDIS_URL);
 
@@ -39,7 +40,7 @@ const server = Bun.serve({
   },
 });
 
-console.log(`Worker running · queues: email · outbox dispatcher on · health http://localhost:${server.port}/health`);
+console.log(`Worker running · queues: email, maintenance · outbox dispatcher on · health http://localhost:${server.port}/health`);
 
 async function shutdown(signal: string) {
   console.log(`[worker] ${signal} received, draining…`);

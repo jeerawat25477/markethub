@@ -57,6 +57,7 @@ export function AccountMenu() {
         <DropdownMenuItem render={<Link href="/account" />}>{t("myAccount")}</DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/account/profile" />}>{t("profile")}</DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/account/addresses" />}>{t("addresses")}</DropdownMenuItem>
+        <DropdownMenuItem render={<Link href="/account/wishlist" />}>{t("wishlist")}</DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={signOut}>{t("signOut")}</DropdownMenuItem>
       </DropdownMenuContent>

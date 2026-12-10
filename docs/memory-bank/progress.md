@@ -3,6 +3,20 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-10 · Phase 3 · ตะกร้า + Wishlist ✅
+- ✅ `bun run typecheck` ผ่านทุก workspace, `bun run --filter web lint` ผ่าน และ `bun run test` ผ่าน 60 unit test (pricing: `lineState`, `cappedQuantity`, `cartSummary`, `effectivePrice` และค่าเพดาน 10 ตรงกันระหว่าง contracts กับ db)
+- ✅ `bun run test:integration` ผ่าน 41/41 (เพิ่ม 13 ของตะกร้า/wishlist):
+  - guest ได้ cookie httpOnly/SameSite=Lax · เพิ่มซ้ำบวกจำนวน · ส่ง 12 ครั้งพร้อมกันได้แถวเดียวที่ 10 · cookie ปลอมเห็นตะกร้าว่าง · แก้/ลบได้แค่รายการในตะกร้าตัวเอง
+  - ของหมด/ปิดขาย 409 และแสดงสถานะ · สต็อกเหลือน้อยกว่าที่ใส่ → `insufficient` และยอดนับแค่ที่เหลือ · ราคาเปลี่ยน → แจ้งจนกว่ารับทราบ · ยอดรวมเมื่อมี flash deal ตรงทุกสตางค์
+  - merge ตอน sign-in: สินค้าเดียวกันรวมจำนวน (2+9 → 10), ไม่มีแถวซ้ำ, ตะกร้า guest และ cookie ถูกลบ · merge ผ่านลิงก์ยืนยันอีเมลก็ได้
+  - wishlist: ไม่ login 401, เพิ่มซ้ำไม่ซ้ำ, ย้ายลงตะกร้า, ของหมดย้ายไม่ได้และยังอยู่ใน wishlist
+- ✅ `bun run e2e` ผ่าน 46 (2 skip เดิม) กับ dev servers และ `E2E_BASE_URL=http://localhost:3000 bun run e2e` ผ่าน 46 กับ `docker compose --profile app up --build`
+  - flow ใหม่ (`e2e/cart.spec.ts`, desktop + Pixel 7): guest เพิ่มจาก PDP → badge เปลี่ยนทันที → toast "ดูตะกร้า" → ตะกร้าจัดกลุ่มตามร้าน → เพิ่มจำนวน (ยอดเปลี่ยน) → ลบ → empty state · member มีของ 1 ชิ้น + guest ใส่ 2+1 → login → badge 4, ขาว S = 3, ไม่ซ้ำ, reload ยังอยู่ · หัวใจตอนไม่ login → sign-in → กลับหน้าเดิม → บันทึก → `/account/wishlist` → ย้ายลงตะกร้า · variant ที่หมดกดไม่ได้ · Cache-Control ของ `/cart`
+- ✅ `curl -I` production build: `/cart` → 200 + `cache-control: private, no-store`
+- ✅ worker: job scheduler `carts.cleanup 0 3 * * *` ลงทะเบียนแล้ว และสั่งรันทันทีได้ `{"removed":1}` (ลบตะกร้า guest ที่หมดอายุ เก็บตัวที่ยังไม่หมด)
+- ✅ ตรวจด้วยตาใน browser: PDP (จำนวน, ปุ่มเพิ่มลงตะกร้า, หัวใจ, toast), หน้าตะกร้าที่ ~800px และ 375px (ไม่มี scroll แนวนอน)
+- ⚠️ ยังไม่ได้ทำ: Buy Now, checkout, การจองสต็อก (Phase 4) · ช่องคูปอง (Phase 5) · หัวใจบนการ์ดสินค้า (ตัดสินใจไม่ทำ)
+
 ## 2026-12-10 · Phase 2 · Auth + บัญชีผู้ใช้ ✅
 - ✅ `bun run typecheck` ผ่านทุก workspace, `bun run --filter web lint` ผ่าน และ `bun run test` ผ่าน 53 unit test (integration 28 ข้ามไว้)
 - ✅ `bun run test:integration` ผ่าน 28/28 (DB `_test` ที่ migrate + seed + นำเข้าเขตปกครองใหม่): สมัครแล้วมีอีเมลใน outbox และ login ไม่ได้ก่อนยืนยัน (403 `EMAIL_NOT_VERIFIED`), ลิงก์ยืนยันแล้ว login อัตโนมัติ, reset password แล้ว session เก่าใช้ไม่ได้ และรหัสเก่าได้ 401, rate limit ได้ `[401,401,401,429]` (IP อื่นยังได้ 401), user ที่ถูก ban ได้ `BANNED_USER`, macro permission ได้ 401/403/200, `TimeZone` = UTC, geo ค้นด้วยชื่อ/รหัสไปรษณีย์ และที่อยู่ (default มีตัวเดียว, ลบ default แล้วย้าย, ส่ง 12 คำขอพร้อมกันได้ 10 ที่พอดี, ไปรษณีย์ไม่ตรง 422, ที่อยู่คนอื่น 404, ไม่ login 401)

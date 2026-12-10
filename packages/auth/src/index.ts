@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
+import { createAuthMiddleware } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import type { AuthEnv, Static } from "@repo/config";
 import type { db as Db, schema as Schema } from "@repo/db";
@@ -27,13 +28,27 @@ export type CreateAuthOptions = {
   env: Static<typeof AuthEnv>;
   /** Delivers auth emails; apps/api queues them through the outbox. */
   sendMail: (mail: AuthMail) => Promise<void>;
+  /**
+   * Runs after any sign-in creates a session (password sign-in, auto sign-in after
+   * email verification). apps/api merges the guest cart here. Errors are logged and
+   * never fail the sign-in.
+   */
+  onSessionCreated?: (event: SessionCreatedEvent) => Promise<void>;
+};
+
+export type SessionCreatedEvent = {
+  userId: string;
+  /** Cookie header of the sign-in request. */
+  cookieHeader: string | null;
+  /** Expires a cookie on the sign-in response. */
+  clearCookie: (name: string) => void;
 };
 
 /**
  * Better Auth runs inside apps/api at /api/auth/*. The site and the API share one
  * origin (Next rewrites /api/* to Elysia), so APP_URL is the auth base URL too.
  */
-export function createAuth({ db, schema, env, sendMail }: CreateAuthOptions) {
+export function createAuth({ db, schema, env, sendMail, onSessionCreated }: CreateAuthOptions) {
   const mail = (kind: AuthMail["kind"], user: { email: string; name: string; locale?: unknown }, url: string) =>
     sendMail({ kind, to: user.email, name: user.name, locale: toLocale(user.locale), url });
 
@@ -71,6 +86,21 @@ export function createAuth({ db, schema, env, sendMail }: CreateAuthOptions) {
           before: async (user) => ({ data: "locale" in user ? { ...user, locale: toLocale(user.locale) } : user }),
         },
       },
+    },
+    hooks: {
+      after: createAuthMiddleware(async (ctx) => {
+        const created = ctx.context.newSession;
+        if (!created || !onSessionCreated) return;
+        try {
+          await onSessionCreated({
+            userId: created.user.id,
+            cookieHeader: ctx.headers?.get("cookie") ?? null,
+            clearCookie: (name) => ctx.setCookie(name, "", { path: "/", maxAge: 0 }),
+          });
+        } catch (err) {
+          console.error("[auth] onSessionCreated failed", err);
+        }
+      }),
     },
     plugins: [admin({ defaultRole: "customer", adminRoles: ["admin"] })],
     // Defaults per IP: sign-in/up 3 per 10 s, reset/verification mail 3 per minute.

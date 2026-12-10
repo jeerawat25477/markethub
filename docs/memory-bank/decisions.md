@@ -118,3 +118,21 @@
 ## ADR-021 · 2026-12-10 · Rate limit ของ auth และ proxy ที่เชื่อถือ
 - **ตัดสินใจ:** Better Auth `rateLimit` เปิดเสมอ เก็บใน DB (`rate_limit`, ใช้ได้หลาย instance) ใช้กฎตั้งต้น (sign-in/up 3 ครั้ง/10 วิ, reset/verify 3 ครั้ง/60 วิ ต่อ IP) IP มาจาก `x-forwarded-for` โดยอ่านจากขวาและข้าม proxy ใน `AUTH_TRUSTED_PROXIES` (CIDR; dev = loopback, Docker เพิ่ม `172.16.0.0/12`)
 - **ผล:** production ต้องตั้ง `AUTH_TRUSTED_PROXIES` ให้ตรงกับ proxy จริง (Coolify/Traefik) ไม่งั้นทุกคนจะได้ IP เดียวกันแล้วโดน limit รวม test ใช้ IP สุ่มต่อ client
+
+## ADR-022 · 2026-12-10 · ตะกร้า guest ใช้ token ใน cookie และ merge ใน hook ของ Better Auth
+- **บริบท:** Master Prompt §5.4 ให้มี Guest/Member cart และ merge ตอน login โดยไม่ซ้ำ
+- **ตัดสินใจ:**
+  - guest ได้ cookie `mh.cart` (httpOnly, SameSite=Lax, 30 วัน) เป็น token สุ่ม 32 ไบต์ DB เก็บแค่ SHA-256 (`carts.guest_token_hash`) · user มีตะกร้าเดียว (`carts.user_id` unique)
+  - `cart_items` unique `(cart_id, variant_id)` แล้วเพิ่มด้วย `INSERT … ON CONFLICT DO UPDATE` จึงกดพร้อมกันกี่ครั้งก็ได้แถวเดียว
+  - merge ทำใน `createAuth({ onSessionCreated })` → Better Auth `hooks.after` (เช็ค `ctx.context.newSession`) ครอบทั้ง sign-in และ auto sign-in หลังยืนยันอีเมล · ใน transaction + `pg_advisory_xact_lock` ต่อ user · รวมจำนวนแล้วตัดที่ 10 (สต็อกตรวจตอนอ่าน) · ลบตะกร้า guest และ cookie · ถ้าล้มเหลว log ไว้และไม่ทำให้ login ล้ม
+  - ตะกร้า guest ที่หมดอายุถูกลบโดย job `carts.cleanup` ในคิว `maintenance` (BullMQ job scheduler ทุกวัน 03:00 UTC)
+- **ผล:** web ไม่ต้องเรียก merge เอง `CartProvider` แค่โหลดจำนวนใหม่เมื่อ user เปลี่ยน
+
+## ADR-023 · 2026-12-10 · ราคาและสต็อกในตะกร้าคำนวณใหม่ทุกครั้งที่อ่าน
+- **ตัดสินใจ:** ตะกร้าเก็บแค่ variant, จำนวน และ `price_seen_amount` (ราคาที่ผู้ใช้เห็นล่าสุด) ทุก GET อ่านราคา/flash deal/สต็อกปัจจุบัน แล้ว `lineState()` บอกสถานะ `ok | insufficient | out_of_stock | unavailable` (ไม่แก้จำนวนในตะกร้าเอง แต่ยอดนับแค่ที่ซื้อได้) ราคาที่ต่างจาก `price_seen` แสดง "ราคาเปลี่ยนจาก X เป็น Y" จนกว่าผู้ใช้กดรับทราบ (`POST /api/cart/acknowledge`)
+- **จำนวนต่อรายการ:** ไม่เกิน 10 และไม่เกินสต็อก (ผู้ใช้เลือก) DB check 1–10 เป็นตัวกันสุดท้าย `MAX_CART_LINE_QUANTITY` (contracts) ต้องเท่ากับ `MAX_LINE_QUANTITY` (db) มี unit test คุม
+- **ผล:** Phase 4 checkout ต้องปฏิเสธตะกร้าที่ยังมีราคาไม่ได้รับทราบหรือมีรายการที่ซื้อไม่ได้ และจองสต็อกจริงตอนนั้น (Phase 3 ไม่จอง)
+
+## ADR-024 · 2026-12-10 · รวมการคำนวณเงินไว้ที่ `apps/api/src/modules/pricing`
+- **ตัดสินใจ:** ย้าย `effectivePrice()` จาก catalog มาไว้ที่ pricing พร้อม `lineState`, `cappedQuantity`, `cartSummary` (pure, integer สตางค์) catalog/cart/wishlist import จากที่นี่ที่เดียว ส่วนลดในสรุปยอด = ราคาปกติ − ราคา flash deal ส่วน compare-at ("ราคาเดิม") เป็นแค่การแสดงผล ไม่นับเป็นส่วนลด
+- **ผล:** Phase 4/5 (ค่าส่ง, คูปอง, VAT, การเกลี่ยส่วนลด) เพิ่มต่อในโมดูลนี้

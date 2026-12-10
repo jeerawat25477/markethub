@@ -10,6 +10,7 @@ import { Link, usePathname } from "@/i18n/navigation";
 import { pickName } from "@/lib/catalog";
 import { recordRecentlyViewed } from "@/lib/recently-viewed";
 import { cn } from "@/lib/utils";
+import { BuyBox } from "./buy-box";
 import { Gallery } from "./gallery";
 
 type Selection = Record<string, string>;
@@ -143,8 +144,7 @@ export function ProductView({ product, initialSku }: { product: ProductDetail; i
             </dd>
           </div>
         </dl>
-        {/* Cart and checkout arrive in Phase 3; no button until it does something */}
-        <p className="mt-4 border-t pt-3 text-xs text-muted-foreground">{t("cartComing")}</p>
+        <BuyBox key={variant.id} variant={variant} />
       </aside>
     </div>
   );

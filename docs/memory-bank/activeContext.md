@@ -3,21 +3,23 @@
 > เขียนทับไฟล์นี้ให้เป็นปัจจุบันทุกครั้งที่จบงานย่อย หรือก่อนจบ session · อัปเดตล่าสุด: **2026-12-10**
 
 ## ตอนนี้อยู่ตรงไหน
-- **Phase 0, 1 และ 2 เสร็จและตรวจแล้ว** หลักฐานอยู่ใน `progress.md` และแผนที่อนุมัติอยู่ที่ `../phases/phase-1.md`, `../phases/phase-2.md`
-- Auth (Phase 2): สมัคร → ยืนยันอีเมล (outbox → worker → Mailpit) → login, ลืม/ตั้งรหัสผ่านใหม่, เมนูบัญชีใน header (อ่าน session ฝั่ง client, ADR-019), `/account` (ภาพรวม, ข้อมูลส่วนตัว + เปลี่ยนรหัส + ออกจากอุปกรณ์อื่น, สมุดที่อยู่) และหน้าช่วยเหลือ `/help/[topic]`
-- API: `apps/api/src/modules/{auth,account,geo}` · สิทธิ์ใช้ `{ auth: true }` / `{ permission: "…" }` (ADR-018) · error ของที่อยู่คืนผ่าน `guarded()`
-- ข้อมูล: `user_profiles`, `addresses` (default ได้ 1, soft delete, ไม่เกิน 10), `geo_*` (ADR-017) · ER Diagram ที่ `../er-diagram.md`
-- Test: integration `account.integration.test.ts`, E2E `e2e/account.spec.ts` + `e2e/helpers.ts` (`createVerifiedUser`, IP สุ่มต่อ test) และ teardown ลบ user `e2e-*@example.test`
+- **Phase 0–3 เสร็จและตรวจแล้ว** หลักฐานอยู่ใน `progress.md` และแผนที่อนุมัติอยู่ที่ `../phases/phase-{1,2,3}.md`
+- ตะกร้า (Phase 3): guest ใช้ cookie `mh.cart` (token, DB เก็บ hash) · member มีตะกร้าเดียว · merge ตอน login ผ่าน Better Auth hook (ADR-022) · ราคา/สต็อกอ่านใหม่ทุกครั้ง แจ้งราคาเปลี่ยนจนกว่าจะรับทราบ (ADR-023) · จำนวนต่อรายการไม่เกิน 10 และไม่เกินสต็อก
+- Wishlist ต้อง login · ปุ่มหัวใจอยู่ใน PDP · หน้า `/account/wishlist` ย้ายลงตะกร้าได้
+- Web: `CartProvider` + `CartLink` (badge โหลดฝั่ง client), `BuyBox` ใน PDP, หน้า `/cart` (render ต่อ request, `private, no-store`)
+- API: `apps/api/src/modules/{pricing,cart,wishlist}` · เงินคำนวณที่ `pricing` ที่เดียว (ADR-024) · worker มีคิว `maintenance` (ลบตะกร้า guest ที่หมดอายุทุกวัน)
+- Test helper ของ integration อยู่ที่ `apps/api/src/testing/client.ts` (Client เก็บ cookie, IP แยก, `verifiedClient`)
 
-## ขั้นถัดไป: Phase 3 ตะกร้า + Wishlist (ดู `../roadmap.md`)
-- ก่อนเริ่ม: ตรวจข้อใน Master Prompt ที่เกี่ยวกับตะกร้า/wishlist อีกครั้ง (ADR-015) แล้ววางแผนให้ผู้ใช้อนุมัติ
-- ต้องมี: buy box ใน PDP (จำนวน + Add to Cart + Wishlist) แทนข้อความ "การสั่งซื้อจะเปิดให้ใช้เร็ว ๆ นี้", cart badge ใน header, สรุปยอดคำนวณฝั่ง server (สตางค์)
-- ตะกร้าของ guest vs user ที่ login (merge ตอน login) ยังต้องตัดสินใจ
+## ขั้นถัดไป: Phase 4 Checkout + Inventory + Mock Payment + Order (MVP, ดู `../roadmap.md`)
+- ก่อนเริ่ม: ตรวจ Master Prompt §5.5 และส่วน stock/payment อีกครั้ง (ADR-015) แล้ววางแผนให้ผู้ใช้อนุมัติ
+- ต้องต่อจาก Phase 3: checkout ปฏิเสธตะกร้าที่ยังมีราคาไม่ได้รับทราบ (`previousPrice`) หรือมีรายการ `out_of_stock`/`unavailable`/`insufficient` · จองสต็อกด้วย conditional update + `inventory_movements` · ปุ่ม Buy Now ใน `BuyBox` · ข้อความ "การชำระเงินจะเปิดให้ใช้ใน Phase ถัดไป" ใน PDP และตะกร้าต้องเปลี่ยนเป็นปุ่มจริง
+- ค่าส่ง/VAT/คูปองเพิ่มใน `modules/pricing` ตามลำดับใน `systemPatterns.md`
 - อัปเดต ER Diagram เมื่อเพิ่มตาราง
 
 ## คำถาม / ความเสี่ยงที่ค้างอยู่
 - ยังไม่มี GitHub remote จึงยังไม่ได้ทดสอบ CI
-- production ต้องตั้ง `AUTH_TRUSTED_PROXIES` ให้ตรงกับ proxy จริง (ADR-021) ไม่งั้น rate limit จะนับทุกคนเป็น IP เดียว
-- Phase 5 (Seller Center) ต้องเรียก `buildSearchText` ทุกครั้งที่สร้าง/แก้สินค้า ไม่งั้นค้นหาไม่เจอ (ADR-012)
+- production ต้องตั้ง `AUTH_TRUSTED_PROXIES` ให้ตรงกับ proxy จริง (ADR-021)
+- Phase 5 (Seller Center) ต้องเรียก `buildSearchText` ทุกครั้งที่สร้าง/แก้สินค้า (ADR-012)
 - ค้นหาไทยยังไม่มีคำพ้อง/ตัดคำ (ข้อจำกัดใน ADR-012)
-- `.env` ในเครื่องมี secret อยู่แล้ว ห้าม commit ค่าใหม่ใน Phase 2 คือ `AUTH_TRUSTED_PROXIES` (มีใน `.env.example`)
+- ยังไม่ได้ตรวจ: ลิงก์ "เข้าสู่ระบบ" ใน header ส่ง `next` เป็น path ที่ไม่มี locale prefix หน้า `/en/...` อาจกลับมาเป็นภาษาไทยหลัง login (ปุ่มหัวใจใช้ path เต็มแล้ว)
+- `.env` ในเครื่องมี secret อยู่แล้ว ห้าม commit
