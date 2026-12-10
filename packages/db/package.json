@@ -1,0 +1,26 @@
+{
+  "name": "@repo/db",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./schema": "./src/schema/index.ts"
+  },
+  "scripts": {
+    "db:generate": "bun --env-file=../../.env --bun drizzle-kit generate",
+    "db:migrate": "bun --env-file=../../.env --bun drizzle-kit migrate",
+    "db:push": "bun --env-file=../../.env --bun drizzle-kit push",
+    "db:studio": "bun --env-file=../../.env --bun drizzle-kit studio",
+    "typecheck": "bun --bun tsc --noEmit"
+  },
+  "dependencies": {
+    "drizzle-orm": "^0.45.4",
+    "postgres": "^4.3.0"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "^5.9.3"
+  }
+}

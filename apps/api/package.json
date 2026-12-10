@@ -1,0 +1,25 @@
+{
+  "name": "api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun --env-file=../../.env --watch src/index.ts",
+    "worker": "bun --env-file=../../.env --watch src/worker.ts",
+    "build": "bun build src/index.ts src/worker.ts --target bun --outdir dist",
+    "start": "bun dist/index.js",
+    "typecheck": "bun --bun tsc --noEmit"
+  },
+  "dependencies": {
+    "@elysiajs/cors": "^1.4.3",
+    "@repo/db": "workspace:*",
+    "better-auth": "^1.7.30",
+    "bullmq": "^6.7.13",
+    "elysia": "1.4.30",
+    "ioredis": "^6.1.1"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^5.9.3"
+  }
+}
