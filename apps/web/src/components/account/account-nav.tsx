@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/account", key: "overview" },
+  { href: "/account/orders", key: "ordersCard" },
   { href: "/account/profile", key: "profileCard" },
   { href: "/account/addresses", key: "addressesCard" },
   { href: "/account/wishlist", key: "wishlistCard" },
@@ -18,7 +19,7 @@ export function AccountNav({ label }: { label: string }) {
     <nav aria-label={label}>
       <ul className="flex gap-1 overflow-x-auto md:flex-col">
         {ITEMS.map(({ href, key }) => {
-          const active = pathname === href;
+          const active = pathname === href || (href !== "/account" && pathname.startsWith(href + "/"));
           return (
             <li key={href}>
               <Link

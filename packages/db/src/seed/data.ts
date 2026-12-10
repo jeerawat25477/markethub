@@ -214,3 +214,9 @@ export const BANNERS = [
   { key: "gadget-week", hue: 215, href: "/c/electronics", th: "สัปดาห์แกดเจ็ต", en: "Gadget week", subTh: "หูฟัง ลำโพง และอุปกรณ์ไอทีราคาพิเศษ", subEn: "Headphones, speakers and accessories on offer" },
   { key: "home-happy", hue: 30, href: "/c/home", th: "บ้านสุขทุกวัน", en: "Happy home, every day", subTh: "ของใช้ในครัวและห้องนอนที่คนชอบ", subEn: "Kitchen and bedroom favourites" },
 ];
+
+/** Marketplace-wide shipping options (store_id null). Satang. Admin edits them in Phase 7. */
+export const SHIPPING_METHODS = [
+  { code: "standard" as const, nameTh: "ส่งธรรมดา", nameEn: "Standard delivery", feeAmount: 4_000, freeThresholdAmount: 50_000, etaDaysMin: 3, etaDaysMax: 5, position: 0 },
+  { code: "express" as const, nameTh: "ส่งด่วน", nameEn: "Express delivery", feeAmount: 8_000, freeThresholdAmount: null, etaDaysMin: 1, etaDaysMax: 2, position: 1 },
+];

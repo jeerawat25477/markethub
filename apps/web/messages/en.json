@@ -30,7 +30,8 @@
     "signedOut": "You're signed out",
     "cart": "Cart",
     "cartCount": "{count, plural, =0 {Cart is empty} one {Cart, # item} other {Cart, # items}}",
-    "wishlist": "Wishlist"
+    "wishlist": "Wishlist",
+    "orders": "Orders"
   },
   "Status": {
     "title": "System status",
@@ -117,7 +118,8 @@
     "wishlistRemove": "Remove from wishlist",
     "wishlistAdded": "Added to your wishlist",
     "wishlistRemoved": "Removed from your wishlist",
-    "checkoutSoon": "Checkout opens in the next phase"
+    "buyNow": "Buy Now",
+    "buyNowFailed": "Couldn't start checkout. Please try again."
   },
   "Listing": {
     "searchTitle": "Results for “{q}”",
@@ -234,7 +236,7 @@
     "addressesCard": "Address book",
     "addressesCardBody": "Where we deliver your orders",
     "ordersCard": "Orders",
-    "ordersCardBody": "Order history and tracking arrive with checkout",
+    "ordersCardBody": "Track status, see details and pay what is pending",
     "role": {
       "customer": "Customer",
       "seller": "Seller",
@@ -363,13 +365,16 @@
     "discount": "Flash deal discount",
     "total": "Total",
     "totalNote": "Shipping and coupons are worked out at checkout",
-    "checkoutSoon": "Checkout opens in the next phase",
     "updateFailed": "Couldn't update your cart. Please try again",
     "errors": {
       "out_of_stock": "Out of stock",
       "unavailable": "No longer available",
       "not_found": "This item is no longer in your cart"
-    }
+    },
+    "checkout": "Proceed to checkout",
+    "checkoutStarting": "Going to checkout…",
+    "checkoutBlocked": "Fix the items above before checking out",
+    "checkoutFailed": "Couldn't open checkout. Please try again."
   },
   "Wishlist": {
     "title": "Wishlist",
@@ -382,5 +387,114 @@
     "outOfStock": "Out of stock",
     "unavailable": "No longer available",
     "count": "{count, plural, one {# item} other {# items}}"
+  },
+  "Checkout": {
+    "metaTitle": "Checkout",
+    "title": "Checkout",
+    "addressTitle": "Delivery address",
+    "noAddress": "No delivery address yet",
+    "manageAddresses": "Add or edit addresses",
+    "shippingTitle": "Delivery option",
+    "free": "Free",
+    "freeOver": "Free over {amount}",
+    "eta": "{min}–{max} days",
+    "itemsTitle": "Items",
+    "store": "Store {name}",
+    "summary": "Order summary",
+    "subtotal": "Items",
+    "discount": "Discount",
+    "shipping": "Delivery",
+    "total": "Order total",
+    "vatIncluded": "Includes 7% VAT of {amount}",
+    "placeOrder": "Place your order",
+    "placing": "Placing order…",
+    "reserveNote": "When you place the order we hold the items for 15 minutes while you pay",
+    "backToCart": "Back to cart",
+    "closedTitle": "This checkout can't be used any more",
+    "closedBody": "It timed out or was already ordered. Start again from your cart.",
+    "quantity": "Qty {count}",
+    "blockers": {
+      "empty": "There is nothing to order",
+      "no_address": "Choose or add a delivery address first",
+      "price_changed": "A price changed. Go back to the cart to accept the new price",
+      "stock": "An item is sold out or short. Go back to the cart to fix it"
+    },
+    "errors": {
+      "out_of_stock": "An item just sold out. Please check your cart again",
+      "blocked": "The order can't be placed yet. See the details above",
+      "session_closed": "This checkout timed out. Start again from your cart",
+      "too_many_orders": "Too many orders in a short time. Please wait a moment",
+      "request_in_progress": "Your order is being placed. Please wait",
+      "generic": "Couldn't place the order. Please try again"
+    }
+  },
+  "MockPay": {
+    "metaTitle": "Payment (simulated)",
+    "badge": "Simulated payment",
+    "title": "Pay for order {number}",
+    "notice": "This page plays a payment provider. No real money moves. Choose the result you want to test.",
+    "amount": "Amount due",
+    "timeLeft": "Pay within {time}",
+    "succeed": "Payment succeeds",
+    "fail": "Payment fails",
+    "sending": "Sending result…",
+    "notPayable": "This payment can't be made any more (paid, cancelled or timed out)",
+    "viewOrder": "View order",
+    "failed": "Couldn't send the payment result. Please try again."
+  },
+  "Orders": {
+    "title": "Your orders",
+    "empty": "No orders yet",
+    "startShopping": "Start shopping",
+    "placedOn": "Placed on {date}",
+    "number": "Order {number}",
+    "items": "{count, plural, one {# item} other {# items}}",
+    "stores": "{count, plural, one {# store} other {# stores}}",
+    "total": "Total",
+    "view": "View details",
+    "previous": "Previous",
+    "next": "Next",
+    "page": "Page {page} of {count}",
+    "status": {
+      "pending_payment": "Awaiting payment",
+      "paid": "Paid",
+      "processing": "Preparing",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "fulfillment": {
+      "unfulfilled": "Waiting for the store",
+      "packed": "Packed",
+      "shipped": "Shipped",
+      "delivered": "Delivered"
+    },
+    "payment": {
+      "pending": "Pending",
+      "succeeded": "Paid",
+      "failed": "Failed",
+      "refunded": "Refunded"
+    },
+    "cancelReason": {
+      "payment_failed": "The payment failed",
+      "payment_timeout": "Not paid within the time limit",
+      "out_of_stock_after_payment": "Items sold out while the payment was late; we refunded you"
+    },
+    "thanksTitle": "Thank you for your order",
+    "thanksBody": "We have received your payment and emailed you a confirmation.",
+    "confirming": "Confirming your payment…",
+    "payNow": "Pay now",
+    "payBy": "Pay within {time} to keep your items",
+    "address": "Delivery address",
+    "paymentTitle": "Payment",
+    "paymentMock": "Simulated",
+    "refunded": "Refunded {amount}",
+    "shippingBy": "{method} · {min}–{max} days",
+    "sku": "SKU {sku}",
+    "backToOrders": "All orders",
+    "notFoundTitle": "Order not found",
+    "notFoundBody": "This order doesn't exist or belongs to another account."
+  },
+  "Address": {
+    "backToCheckout": "Back to checkout"
   }
 }

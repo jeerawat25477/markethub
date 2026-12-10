@@ -11,6 +11,7 @@ import { formatArea } from "@/lib/address";
 import { authErrorKey } from "@/lib/auth-errors";
 import { apiSend } from "@/lib/client-api";
 import { formatPhone, isThaiPhone, normalizePhone } from "@/lib/phone";
+import { Link } from "@/i18n/navigation";
 import { AreaPicker } from "./area-picker";
 
 const primaryButton =
@@ -21,9 +22,11 @@ const textButton = "text-sm text-primary underline-offset-4 hover:underline focu
 
 type Editing = { mode: "create" } | { mode: "edit"; address: AddressDto } | null;
 
-export function AddressBook({ initial }: { initial: AddressDto[] }) {
+/** `backHref`: a checkout page to return to once an address is added. */
+export function AddressBook({ initial, backHref }: { initial: AddressDto[]; backHref?: string }) {
   const t = useTranslations("Account");
   const te = useTranslations("Auth.errors");
+  const ta = useTranslations("Address");
   const locale = useLocale();
   const [addresses, setAddresses] = useState(initial);
   const [editing, setEditing] = useState<Editing>(null);
@@ -58,6 +61,11 @@ export function AddressBook({ initial }: { initial: AddressDto[] }) {
 
   return (
     <div className="flex flex-col gap-4">
+      {backHref && (
+        <Link href={backHref} className="self-start text-sm font-medium underline underline-offset-4 hover:no-underline focus-visible:outline-2 focus-visible:outline-ring" data-testid="back-to-checkout">
+          ← {ta("backToCheckout")}
+        </Link>
+      )}
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-semibold">{t("addressesTitle")}</h1>

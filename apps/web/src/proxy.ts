@@ -8,7 +8,7 @@ const intl = createMiddleware(routing);
  * Pages whose HTML depends on who is signed in. Shared caches (CDN, proxies) must never
  * store them, or one shopper could see another's account (master prompt §8).
  */
-const PRIVATE = /^(\/en)?\/(account|cart|checkout|sign-in|sign-up|verify-email|forgot-password|reset-password)(\/|$)/;
+const PRIVATE = /^(\/en)?\/(account|cart|checkout|pay|sign-in|sign-up|verify-email|forgot-password|reset-password)(\/|$)/;
 
 // Next 16 renamed middleware.ts to proxy.ts. Resolves the locale and marks private pages.
 export default function proxy(request: NextRequest) {

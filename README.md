@@ -41,7 +41,7 @@ The browser only talks to `http://localhost:3000`: Next rewrites `/api/*` to Ely
 
 ```bash
 bun install
-cp .env.example .env     # then set BETTER_AUTH_SECRET (openssl rand -base64 32)
+cp .env.example .env     # then set BETTER_AUTH_SECRET and MOCK_PAYMENT_SECRET (openssl rand -base64 32)
 bun run infra:up         # Postgres 18, Redis 8, RustFS, Mailpit + creates the bucket
 bun run db:migrate
 bun run db:seed          # sample catalog (63 products, generated SVG images) + Thai address areas; safe to re-run
@@ -64,6 +64,8 @@ Or one at a time: `bun run dev:web`, `bun run dev:api`, `bun run dev:worker`.
 **Accounts:** sign-up sends a verification email (open it in Mailpit); sign-in is blocked until the link is clicked. Auth endpoints are rate limited per client IP, read from `x-forwarded-for` behind the proxies listed in `AUTH_TRUSTED_PROXIES` (CIDRs). In production set it to your reverse proxy's addresses, or every visitor shares one limit.
 
 **Cart:** guests get an httpOnly `mh.cart` cookie (30 days); signing in merges that cart into the member's cart. The worker's `maintenance` queue deletes expired guest carts daily at 03:00 UTC.
+
+**Checkout and mock payment:** checkout needs a signed-in user with a saved address. "Place order" reserves stock for 15 minutes and opens the simulated payment page (`/pay/mock/…`, marked as simulated; no money moves). Choosing "succeeded" or "failed" goes API → outbox → worker (`payments` queue), which posts a webhook signed with `MOCK_PAYMENT_SECRET` back to `/api/payments/webhook/mock`, so the worker must be running. The `maintenance` queue releases expired reservations every minute and cancels orders left unpaid for an hour past their deadline. Env: `PAYMENT_PROVIDER=mock` (the only provider so far) and `MOCK_PAYMENT_SECRET` (at least 32 characters); in Docker the worker reaches the API through `API_INTERNAL_URL`.
 
 Send a test email through the whole chain (API → outbox → BullMQ → worker → Mailpit):
 

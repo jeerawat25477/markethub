@@ -94,7 +94,9 @@ function sellable(v: VariantNow | null) {
 export type LineRow = VariantNow & {
   variantId: string;
   quantity: number;
-  priceSeenAmount: number;
+  /** Null for a Buy Now line (the shopper is looking at today's price). */
+  priceSeenAmount: number | null;
+  storeId: string;
   sku: string;
   productSlug: string;
   title: string;
@@ -105,14 +107,23 @@ export type LineRow = VariantNow & {
   options: { th: string; en: string; value: string }[] | null;
 };
 
-export async function loadLines(cartId: string, ex: Executor = db): Promise<LineRow[]> {
+/** The lines of a cart. */
+export const loadLines = (cartId: string, ex: Executor = db) =>
+  loadLinesFrom(sql`select variant_id, quantity, price_seen_amount, created_at from cart_items where cart_id = ${cartId}`, ex);
+
+/** One variant bought on its own (Buy Now), priced like a cart line. */
+export const loadSingleLine = (variantId: string, quantity: number, ex: Executor = db) =>
+  loadLinesFrom(sql`select ${variantId}::uuid as variant_id, ${quantity}::int as quantity, null::int as price_seen_amount, now() as created_at`, ex);
+
+/** `source` yields (variant_id, quantity, price_seen_amount, created_at) rows. */
+async function loadLinesFrom(source: SQL, ex: Executor): Promise<LineRow[]> {
   return rows<LineRow>(
     sql`
     select ci.variant_id as "variantId", ci.quantity, ci.price_seen_amount as "priceSeenAmount",
-      pv.sku, p.slug as "productSlug", p.title, s.slug as "storeSlug", s.name as "storeName",
+      pv.sku, p.slug as "productSlug", p.title, s.id as "storeId", s.slug as "storeSlug", s.name as "storeName",
       img.storage_key as "imageKey", img.alt as "imageAlt", opts.options,
       ${VARIANT_NOW}
-    from cart_items ci
+    from (${source}) ci
     join product_variants pv on pv.id = ci.variant_id
     ${VARIANT_JOINS}
     left join lateral (
@@ -123,25 +134,26 @@ export async function loadLines(cartId: string, ex: Executor = db): Promise<Line
       select json_agg(json_build_object('th', a.name_th, 'en', a.name_en, 'value', pv.options->>a.code) order by a.sort_order) as options
       from attributes a where pv.options ? a.code
     ) opts on true
-    where ci.cart_id = ${cartId}
     order by s.name, ci.created_at`,
     ex,
   );
 }
 
-/** Lines priced now, grouped by store, with totals. `urlFor` turns a storage key into a URL. */
-export function toCart(lines: LineRow[], urlFor: (key: string) => string) {
-  const groups = new Map<string, { store: { slug: string; name: string }; lines: ReturnType<typeof toLine>[] }>();
-  const priced: { purchasable: number; unitAmount: number; regularAmount: number }[] = [];
-  let hasIssues = false;
-
-  function toLine(r: LineRow) {
-    const { price, compareAt } = effectivePrice(r);
-    const state = lineState(r);
-    const changed = r.priceSeenAmount !== price.amount;
-    if (changed || state.availability !== "ok") hasIssues = true;
-    priced.push({ purchasable: state.purchasable, unitAmount: price.amount, regularAmount: r.priceAmount });
-    return {
+/**
+ * One line priced now: the DTO plus what counts toward totals. `priceChanged` is true
+ * when the shopper last saw another price; `ok` when it can be bought exactly as is.
+ */
+export function priceLine(r: LineRow, urlFor: (key: string) => string) {
+  const { price, compareAt } = effectivePrice(r);
+  const state = lineState(r);
+  const priceChanged = r.priceSeenAmount !== null && r.priceSeenAmount !== price.amount;
+  return {
+    purchasable: state.purchasable,
+    unitAmount: price.amount,
+    regularAmount: r.priceAmount,
+    priceChanged,
+    stockOk: state.availability === "ok",
+    dto: {
       variantId: r.variantId,
       productSlug: r.productSlug,
       title: r.title,
@@ -151,19 +163,25 @@ export function toCart(lines: LineRow[], urlFor: (key: string) => string) {
       quantity: r.quantity,
       unitPrice: price,
       compareAt,
-      previousPrice: changed ? { amount: r.priceSeenAmount, currency: "THB" as const } : null,
+      previousPrice: priceChanged ? { amount: r.priceSeenAmount!, currency: "THB" as const } : null,
       lineTotal: { amount: price.amount * state.purchasable, currency: "THB" as const },
       availability: state.availability,
       available: Math.max(0, r.available),
       maxQuantity: state.maxQuantity,
-    };
-  }
+    },
+  };
+}
 
-  for (const r of lines) {
+/** Lines priced now, grouped by store, with totals. `urlFor` turns a storage key into a URL. */
+export function toCart(lines: LineRow[], urlFor: (key: string) => string) {
+  const groups = new Map<string, { store: { slug: string; name: string }; lines: ReturnType<typeof priceLine>["dto"][] }>();
+  const priced = lines.map((r) => priceLine(r, urlFor));
+  lines.forEach((r, i) => {
     const group = groups.get(r.storeSlug) ?? { store: { slug: r.storeSlug, name: r.storeName }, lines: [] };
-    group.lines.push(toLine(r));
+    group.lines.push(priced[i]!.dto);
     groups.set(r.storeSlug, group);
-  }
+  });
+  const hasIssues = priced.some((l) => l.priceChanged || !l.stockOk);
   return { groups: [...groups.values()], summary: cartSummary(priced), hasIssues };
 }
 

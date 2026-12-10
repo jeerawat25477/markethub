@@ -1,0 +1,57 @@
+import { Elysia } from "elysia";
+import {
+  CheckoutCreated,
+  CheckoutDto,
+  CheckoutErrorResponse,
+  CheckoutIdParams,
+  CreateCheckoutBody,
+  ErrorResponse,
+  UpdateCheckoutBody,
+} from "@repo/contracts";
+import { storage } from "../../lib/services";
+import { authPlugin } from "../../lib/session";
+import { listAddresses } from "../account/queries";
+import * as q from "./queries";
+
+const urlFor = (key: string) => storage.publicUrl(key);
+
+/** Turns checkout domain errors into JSON error responses. */
+export async function checkoutGuarded<T>(run: () => Promise<T>, status: (code: never, body: never) => unknown) {
+  try {
+    return await run();
+  } catch (err) {
+    if (err instanceof q.CheckoutError) return status(err.status as never, { error: err.code, ...(err.blockers ? { blockers: err.blockers } : {}) } as never) as never;
+    throw err;
+  }
+}
+
+const view = async (userId: string, id: string) => {
+  const session = await q.getSession(userId, id);
+  return q.toCheckoutDto(await q.buildQuote(session, urlFor), await listAddresses(userId));
+};
+
+const errors = { 401: ErrorResponse, 404: ErrorResponse, 409: CheckoutErrorResponse, 422: ErrorResponse };
+
+/** Checkout of the signed-in user: the whole cart, or one variant (Buy Now). */
+export const checkoutRoutes = new Elysia({ prefix: "/api/checkout" })
+  .use(authPlugin)
+  .guard({ auth: true }, (app) =>
+    app
+      .post("/sessions", ({ user, body, status }) => checkoutGuarded(async () => ({ id: await q.createSession(user.id, body) }), status), {
+        body: CreateCheckoutBody,
+        response: { 200: CheckoutCreated, ...errors },
+      })
+      .get("/sessions/:id", ({ user, params, status }) => checkoutGuarded(() => view(user.id, params.id), status), {
+        params: CheckoutIdParams,
+        response: { 200: CheckoutDto, ...errors },
+      })
+      .patch(
+        "/sessions/:id",
+        ({ user, params, body, status }) =>
+          checkoutGuarded(async () => {
+            await q.updateSession(user.id, params.id, body);
+            return view(user.id, params.id);
+          }, status),
+        { params: CheckoutIdParams, body: UpdateCheckoutBody, response: { 200: CheckoutDto, ...errors } },
+      ),
+  );

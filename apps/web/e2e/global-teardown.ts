@@ -1,7 +1,11 @@
 import { resolve } from "node:path";
 import postgres from "postgres";
 
-/** Removes the accounts E2E created (…@example.test); their sessions and addresses cascade. */
+/**
+ * Removes the accounts E2E created (…@example.test). Their orders go first (orders keep
+ * users from being deleted); sessions, addresses and carts cascade. Stock still held for
+ * unpaid orders is released first, with a movement, so the inventory history still adds up.
+ */
 export default async function globalTeardown() {
   if (!process.env.DATABASE_URL) {
     try {
@@ -13,7 +17,25 @@ export default async function globalTeardown() {
   }
   const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
   try {
-    const removed = await sql`delete from "user" where email like 'e2e-%@example.test'`;
+    const removed = await sql.begin(async (tx) => {
+      const users = tx`select id from "user" where email like 'e2e-%@example.test'`;
+      const orders = tx`select id from orders where user_id in (${users})`;
+      const payments = tx`select id from payments where order_id in (${orders})`;
+      const held = await tx`
+        update stock_reservations set status = 'released'
+        where status = 'active' and order_id in (${orders})
+        returning order_id, variant_id, quantity`;
+      for (const r of held) {
+        await tx`update inventory set reserved = reserved - ${r.quantity}, updated_at = now() where variant_id = ${r.variant_id}`;
+        await tx`insert into inventory_movements (variant_id, delta_on_hand, delta_reserved, reason, order_id, note)
+          values (${r.variant_id}, 0, ${-r.quantity}, 'release', ${r.order_id}, 'e2e teardown')`;
+      }
+      await tx`delete from payment_events where payment_id in (${payments})`;
+      await tx`delete from refunds where payment_id in (${payments})`;
+      await tx`delete from payments where order_id in (${orders})`;
+      await tx`delete from orders where user_id in (${users})`;
+      return tx`delete from "user" where email like 'e2e-%@example.test'`;
+    });
     console.log(`[e2e] removed ${removed.count} test users`);
   } finally {
     await sql.end();

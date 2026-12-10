@@ -7,6 +7,7 @@ import { useEffect, useId, useState } from "react";
 import { toast } from "sonner";
 import { MAX_CART_LINE_QUANTITY, type AddToCartResponse, type VariantDto, type WishlistIds } from "@repo/contracts";
 import { useCart } from "@/components/cart/cart-provider";
+import { useStartCheckout } from "@/components/checkout/use-start-checkout";
 import { getPathname } from "@/i18n/navigation";
 import { useSession } from "@/lib/auth-client";
 import { cartUnits, signInHere } from "@/lib/cart";
@@ -31,6 +32,11 @@ export function BuyBox({ variant }: { variant: VariantDto }) {
   const [adding, setAdding] = useState(false);
   const soldOut = max === 0;
   const cartPath = getPathname({ href: "/cart", locale });
+  const { start, starting, ready } = useStartCheckout();
+
+  async function buyNow() {
+    if (!(await start({ source: "buy_now", variantId: variant.id, quantity }))) toast.error(t("buyNowFailed"));
+  }
 
   async function addToCart() {
     setAdding(true);
@@ -72,8 +78,19 @@ export function BuyBox({ variant }: { variant: VariantDto }) {
       <button type="button" onClick={addToCart} disabled={soldOut || adding} aria-busy={adding || undefined} className={ctaClass} data-testid="add-to-cart">
         {soldOut ? t("soldOutCannotAdd") : adding ? t("adding") : t("addToCart")}
       </button>
+      {!soldOut && (
+        <button
+          type="button"
+          onClick={buyNow}
+          disabled={!ready || starting}
+          aria-busy={starting || undefined}
+          data-testid="buy-now"
+          className="h-11 w-full rounded-full bg-buy px-4 text-sm font-semibold text-buy-foreground hover:bg-buy-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+        >
+          {t("buyNow")}
+        </button>
+      )}
       <WishlistButton variantId={variant.id} />
-      <p className="text-xs text-muted-foreground">{t("checkoutSoon")}</p>
     </div>
   );
 }

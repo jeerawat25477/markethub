@@ -3,6 +3,21 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-10 · Phase 4 · Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) ✅
+- ✅ `bun run typecheck` ผ่านทุก workspace, `bun run --filter web lint` ผ่าน และ `bun run test` ผ่าน 76 unit test (เพิ่ม: state machine ทุก transition, `vatIncluded`, `allocate`, `shippingFee` ที่ขอบ ฿500, `quoteOrder`, signature ถูก/ผิด/หมดเวลา)
+- ✅ `bun run test:integration` ผ่าน 51/51 ใน 4 ไฟล์ (account, cart, catalog, orders) · orders:
+  - flow เต็ม: quote → สั่งซื้อ → webhook สำเร็จ → `paid`, on_hand ลด, reserved คืน, ตะกร้าเหลือเฉพาะที่ไม่ได้ซื้อ, outbox อีเมล · webhook ซ้ำไม่ตัดซ้ำ · signature ผิด 401 · จ่ายไม่สำเร็จ → ปลดจอง + `cancelled`
+  - 20 คำขอพร้อมกันกับของ 5 ชิ้น → order 5 ใบพอดี ที่เหลือ 409 · ดับเบิลคลิก/key ซ้ำได้ order เดียว · body ต่าง 422 · ไม่มี key 400
+  - blockers (ราคาเปลี่ยน/ของหมด) 409 · ที่อยู่/order/หน้าจ่ายของคนอื่น 404 · ปลดจองเฉพาะที่หมดเวลา · จ่ายช้าแต่ยังมีของ → `paid` · ของหมดแล้ว → refund อัตโนมัติ + audit log · เลย 1 ชม. → `payment_timeout`
+  - ทุกเทสเช็คผลรวม `inventory_movements` = `inventory`
+- ✅ `E2E_BASE_URL=http://localhost:3000 bun run e2e` กับ `docker compose --profile app up --build` ผ่าน 54 (2 skip เดิม) สองรอบ · flow ใหม่ `e2e/checkout.spec.ts` (desktop + Pixel 7): ค้นหา → PDP → เพิ่มลงตะกร้า → checkout (เลือกที่อยู่ที่ 2 + ส่งด่วน) → สั่งซื้อ → mock "จ่ายสำเร็จ" → หน้าขอบคุณ `paid` → `/account/orders` → สต็อกลด 2 · Buy Now ไม่แตะตะกร้า + จ่ายไม่สำเร็จ → `cancelled` สต็อกเท่าเดิม · ดับเบิลคลิกได้ order เดียว · guest ถูกพาไป sign-in · `/checkout`, `/pay` no-store
+- ✅ dev servers: `bun run e2e` ผ่าน 52/54 ก่อนเพิ่ม `test.slow()` ให้เทส guest (2 ตัวที่เหลือเกิน 30 วิ ตอน compile) แล้วรันเทสนั้นซ้ำผ่าน 2/2 · ไม่ได้รันชุดเต็มบน dev ซ้ำหลังแก้ variant ต่อ project (รันบน Docker แทน)
+- ✅ SQL หลัง E2E: ผลรวม movements ตรงกับ inventory ทั้ง 244 variant และ `reserved` = 0 (ซ่อม 6 ชิ้นที่ค้างจาก order ทดสอบที่ teardown เก่าลบทิ้ง ด้วย movement `adjust`)
+- ✅ worker log: `[payments] webhook succeeded … → paid`, `webhook failed … → failed` และ `[email] sent` · job scheduler `reservations.release` (* * * * *) และ `orders.expire` (*/15) ลงทะเบียนตอน start
+- ✅ `curl` production: `/checkout/<id>` และ `/pay/mock/<ref>` → `cache-control: private, no-store`
+- ✅ ตรวจด้วยตาใน browser: Buy Now → checkout (฿199 + ส่ง ฿40 = ฿239, VAT ฿15.64; ส่งด่วน ฿279) → หน้าจ่ายจำลอง → หน้าขอบคุณ และที่ 375px checkout/รายการ/รายละเอียด order ไม่มี scroll แนวนอน
+- ⚠️ ยังไม่ได้ตรวจ: การใช้คีย์บอร์ดครบทุกขั้นของ checkout (radio ใช้ `<input>` จริงจึงควรใช้ได้) · email template แบบ refund ดูแค่ใน test ไม่ได้เปิดใน Mailpit
+
 ## 2026-12-10 · Phase 3 · ตะกร้า + Wishlist ✅
 - ✅ `bun run typecheck` ผ่านทุก workspace, `bun run --filter web lint` ผ่าน และ `bun run test` ผ่าน 60 unit test (pricing: `lineState`, `cappedQuantity`, `cartSummary`, `effectivePrice` และค่าเพดาน 10 ตรงกันระหว่าง contracts กับ db)
 - ✅ `bun run test:integration` ผ่าน 41/41 (เพิ่ม 13 ของตะกร้า/wishlist):

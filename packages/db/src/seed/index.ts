@@ -12,6 +12,7 @@ import { buildSearchText } from "../search";
 import {
   ATTRIBUTES,
   BANNERS,
+  SHIPPING_METHODS,
   BRANDS,
   CATEGORIES,
   COLOR_HEX,
@@ -109,6 +110,14 @@ async function main() {
 
   // ---- 2. Rebuild catalog rows in one transaction ----
   const counts = await db.transaction(async (tx) => {
+    // Dev orders point at catalog rows, so they go first (payments restrict deletes)
+    await tx.delete(schema.paymentEvents);
+    await tx.delete(schema.refunds);
+    await tx.delete(schema.payments);
+    await tx.delete(schema.orders);
+    await tx.delete(schema.checkoutSessions);
+    await tx.delete(schema.inventoryMovements);
+    await tx.delete(schema.shippingMethods);
     await tx.delete(schema.flashDeals);
     await tx.delete(schema.banners);
     await tx.delete(schema.productImages);
@@ -199,7 +208,13 @@ async function main() {
         .returning();
       variantCount += variants.length;
 
-      await tx.insert(schema.inventory).values(variants.map((v) => ({ variantId: v.id, onHand: stockFor(v.sku) })));
+      const stock = variants.map((v) => ({ variantId: v.id, onHand: stockFor(v.sku) }));
+      await tx.insert(schema.inventory).values(stock);
+      // Every stock level starts with a movement, so sum(movements) always equals inventory
+      const opening = stock.filter((s) => s.onHand > 0);
+      if (opening.length) {
+        await tx.insert(schema.inventoryMovements).values(opening.map((s) => ({ variantId: s.variantId, deltaOnHand: s.onHand, reason: "initial" as const, note: "seed" })));
+      }
 
       const specRows = Object.entries(p.specs).map(([code, value]) => ({ productId: product!.id, attributeId: attrId.get(code)!, value: value! }));
       if (specRows.length) await tx.insert(schema.productAttributeValues).values(specRows);
@@ -228,6 +243,8 @@ async function main() {
         });
       }
     }
+
+    await tx.insert(schema.shippingMethods).values(SHIPPING_METHODS);
 
     await tx.insert(schema.banners).values(
       BANNERS.map((b, i) => ({

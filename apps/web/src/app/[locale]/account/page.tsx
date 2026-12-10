@@ -14,6 +14,7 @@ export default async function AccountPage() {
   const t = await getTranslations("Account");
   const format = await getFormatter();
   const cards = [
+    { href: "/account/orders", icon: Package, title: t("ordersCard"), body: t("ordersCardBody") },
     { href: "/account/profile", icon: UserRound, title: t("profileCard"), body: t("profileCardBody") },
     { href: "/account/addresses", icon: MapPin, title: t("addressesCard"), body: t("addressesCardBody") },
     { href: "/account/wishlist", icon: Heart, title: t("wishlistCard"), body: t("wishlistCardBody") },
@@ -38,14 +39,6 @@ export default async function AccountPage() {
             </Link>
           </li>
         ))}
-        {/* Orders arrive in Phase 4: shown as information, not as a link that leads nowhere */}
-        <li className="flex gap-3 rounded-lg border border-dashed p-4 text-muted-foreground">
-          <Package className="mt-0.5 size-6 shrink-0" aria-hidden />
-          <span>
-            <span className="block font-semibold">{t("ordersCard")}</span>
-            <span className="text-sm">{t("ordersCardBody")}</span>
-          </span>
-        </li>
       </ul>
     </div>
   );

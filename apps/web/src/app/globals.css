@@ -12,6 +12,9 @@
   --color-cta: var(--mh-cta);
   --color-cta-hover: var(--mh-cta-hover);
   --color-cta-foreground: var(--mh-cta-foreground);
+  --color-buy: var(--mh-buy);
+  --color-buy-hover: var(--mh-buy-hover);
+  --color-buy-foreground: var(--mh-buy-foreground);
   --color-page: var(--mh-page);
   --color-surface: var(--mh-surface);
   --color-price: var(--mh-price);
@@ -74,6 +77,9 @@
   --mh-cta: oklch(0.82 0.16 78);               /* amber call-to-action */
   --mh-cta-hover: oklch(0.77 0.16 72);
   --mh-cta-foreground: oklch(0.2 0.02 255);
+  --mh-buy: oklch(0.74 0.17 55);               /* orange second action (Buy Now) */
+  --mh-buy-hover: oklch(0.69 0.17 50);
+  --mh-buy-foreground: oklch(0.2 0.02 255);
   --mh-page: oklch(0.955 0.003 250);           /* light grey page */
   --mh-surface: oklch(1 0 0);                  /* white product areas */
   --mh-price: oklch(0.2 0.02 255);

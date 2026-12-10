@@ -136,3 +136,46 @@
 ## ADR-024 · 2026-12-10 · รวมการคำนวณเงินไว้ที่ `apps/api/src/modules/pricing`
 - **ตัดสินใจ:** ย้าย `effectivePrice()` จาก catalog มาไว้ที่ pricing พร้อม `lineState`, `cappedQuantity`, `cartSummary` (pure, integer สตางค์) catalog/cart/wishlist import จากที่นี่ที่เดียว ส่วนลดในสรุปยอด = ราคาปกติ − ราคา flash deal ส่วน compare-at ("ราคาเดิม") เป็นแค่การแสดงผล ไม่นับเป็นส่วนลด
 - **ผล:** Phase 4/5 (ค่าส่ง, คูปอง, VAT, การเกลี่ยส่วนลด) เพิ่มต่อในโมดูลนี้
+
+## ADR-025 · 2026-12-10 · จองสต็อกตอนกด "สั่งซื้อ" และนโยบายเมื่อจ่ายหลังหมดเวลา
+- **บริบท:** Master Prompt §10 ให้จอง/ปลดจองได้ถูกต้อง กัน oversell และรองรับ provider ที่ส่งผลช้า ผู้ใช้เลือก (2026-12-10) ให้จองตอนกดสั่งซื้อ ไม่ใช่ตอนเปิดหน้า checkout
+- **ตัดสินใจ:**
+  - หน้า checkout แค่ quote · `POST /api/orders` สร้าง order `pending_payment` และจองทุก variant ใน transaction เดียว (เรียงตาม variant id กัน deadlock) ด้วย conditional update `on_hand - reserved >= q` ขาดตัวเดียว → rollback ทั้งหมด 409 `out_of_stock` · reservation TTL **15 นาที** (`RESERVATION_MINUTES`)
+  - job `reservations.release` (ทุก 1 นาที) ปลดการจองของ order ที่ยัง `pending_payment` และเลยเวลา (`FOR UPDATE OF o SKIP LOCKED`, ทีละ 100) **แต่ไม่ยกเลิก order** หน้า mock จะไม่ให้จ่ายแล้ว
+  - ถ้า webhook สำเร็จมาหลังปลดแล้ว `commitSale` ลองตัดจากของที่ว่างใหม่ทั้งออเดอร์ (savepoint) ได้ครบ = `paid` · ไม่ครบ = refund อัตโนมัติ (refund `succeeded`, payment `refunded`) + order `cancelled` (`out_of_stock_after_payment`) + `audit_logs` `payment.auto_refund` + อีเมลแจ้ง
+  - job `orders.expire` (ทุก 15 นาที) ยกเลิก order ที่เลยเวลาจ่ายเกิน **1 ชั่วโมง** (`ORDER_GRACE_MINUTES`, เผื่อ webhook ที่ช้า) เป็น `payment_timeout` และ payment `failed`
+  - จ่ายไม่สำเร็จ → ปลดจองทันที, order `cancelled` (`payment_failed`) ของในตะกร้ายังอยู่ · จ่ายสำเร็จ → ลบเฉพาะ variant ที่ซื้อออกจากตะกร้า (source `cart`)
+- **ผล:** สต็อกไม่ติดลบแม้มีคนซื้อพร้อมกัน (integration: 20 คนแย่ง 5 ชิ้นได้ order 5 ใบพอดี) แต่ลูกค้าที่จ่ายช้ามากอาจได้เงินคืนแทนของ
+
+## ADR-026 · 2026-12-10 · ค่าส่งต่อร้าน, VAT รวมในราคา และการปัดเศษ
+- **ตัดสินใจ:**
+  - ค่าส่งต่อร้าน (seller order) จาก `shipping_methods`: ค่ากลาง (`store_id` null) ธรรมดา ฿40 ฟรีเมื่อยอดสินค้าของร้านนั้น**หลังหักส่วนลด**ถึง ฿500 · ด่วน ฿80 ไม่มีส่งฟรี ร้านมีแถวของตัวเองที่ `code` เดียวกันได้ (ทับค่ากลาง) Phase 7 จะมีหน้าแก้
+  - VAT 7% รวมในราคาแล้ว คำนวณต่อร้านจากยอดรวม (สินค้า + ค่าส่ง): `vat = round_half_up(gross × 7 / 107)` = `floor((14·gross + 107) / 214)` ด้วย integer ล้วน แล้ว `allocate()` เกลี่ยลงแต่ละรายการและค่าส่งตามสัดส่วน (half-up, เศษให้รายการสุดท้าย) · VAT ของ order = ผลรวม VAT ของร้าน
+  - `quoteOrder()` ใน `modules/pricing` (pure, unit test) ใช้ทั้งหน้า checkout และตอนสร้าง order จึงได้ยอดเดียวกัน
+- **ผล:** ผลรวม VAT ต่อรายการเท่ากับ VAT ของร้านทุกสตางค์ คูปอง (Phase 5) จะแทรกหลังส่วนลดสินค้าและก่อนค่าส่ง
+
+## ADR-027 · 2026-12-10 · Mock payment gateway, webhook ผ่าน worker และ signature
+- **ตัดสินใจ:**
+  - `PaymentProvider` (`modules/payments/provider.ts`): `createPayment`, `payUrl`, `parseWebhook`, `refund` · เลือกด้วย env `PAYMENT_PROVIDER` (ตอนนี้มี `mock` ตัวเดียว)
+  - หน้า `/pay/mock/[ref]` เล่นบทหน้าของ provider (ต้อง login และเป็นเจ้าของ order) มีป้าย "ระบบจำลอง" ปุ่มสำเร็จ/ไม่สำเร็จเรียก `POST /api/payments/mock/:ref/complete` ซึ่งแค่ใส่ outbox `payment.mock_webhook` แล้ว worker (คิว `payments`) ยิง `POST /api/payments/webhook/mock` จริง ถ้าไม่ได้ 2xx BullMQ retry
+  - signature: `x-mock-signature: t=<unix>,v1=<hex HMAC-SHA256(MOCK_PAYMENT_SECRET, "<t>.<raw body>")>` ตรวจด้วย `timingSafeEqual` และเวลาไม่เกิน 300 วินาที (ผิด → 401) โค้ดอยู่ใน `packages/queue/src/webhook-signature.ts` ใช้ร่วม api/worker
+  - `payment_events.provider_event_id` unique → event ซ้ำตอบ `duplicate` ไม่ทำซ้ำ · ยอดเงินไม่ตรง → บันทึก audit แล้วไม่เปลี่ยนสถานะ
+  - mock สร้าง payment ใน transaction เดียวกับ order ได้เพราะไม่มีการเรียกออกเครือข่าย provider จริงต้องสร้าง order ก่อน แล้วเรียก provider นอก transaction (หรือผ่าน outbox) และเก็บ `provider_ref` ทีหลัง
+- **ผล:** flow เหมือน provider จริง (redirect → webhook แบบ async) หน้า order ใช้ `OrderRefresher` refresh ทุก 1.5 วิ จนสถานะเปลี่ยน
+
+## ADR-028 · 2026-12-10 · Idempotency key สำหรับการสร้าง order
+- **ตัดสินใจ:** `POST /api/orders` ต้องมี header `Idempotency-Key` (`^[A-Za-z0-9_-]{8,128}$`, ไม่มี → 400) ตาราง `idempotency_keys` unique `(user_id, scope, key)` เก็บ SHA-256 ของ body
+  - claim ด้วย insert นอก transaction ของงาน แล้วเก็บ response ใน transaction เดียวกับงาน · งานล้มเหลว → ลบแถว key ให้ลองใหม่ได้
+  - key เดิม body เดิม → ตอบ response เดิม · body ต่าง → 422 · ยังทำอยู่ → 409 `request_in_progress`
+  - web สร้าง key ครั้งเดียวต่อการเปิดหน้า checkout (`useState(() => crypto.randomUUID())`) และปิดปุ่มระหว่างส่ง · มี rate limit 5 order/นาที/user (429)
+- **ผล:** ดับเบิลคลิกหรือ retry ได้ order เดียว (integration + E2E) helper `idempotent()` ใน `apps/api/src/lib/idempotency.ts` ใช้กับ route อื่นได้
+
+## ADR-029 · 2026-12-10 · Buy Now ใช้ checkout session แทนการแตะตะกร้า
+- **ตัดสินใจ:** `checkout_sessions` มี `source` = `cart` | `buy_now` (+ `buy_now_variant_id`/`quantity`), ที่อยู่ และวิธีส่งต่อร้าน (jsonb) อายุ 1 ชม. · `POST /api/checkout/sessions` สร้าง, `GET` quote ใหม่ทุกครั้งพร้อม `blockers` (`empty`, `no_address`, `price_changed`, `stock`), `PATCH` เปลี่ยนที่อยู่/วิธีส่ง · สร้าง order แล้ว session เป็น `completed` (เปิดอีกได้ 409 → หน้า "ปิดแล้ว")
+- web ไม่เช็ค session เอง: เรียก API แล้ว 401 จึงพาไป sign-in (`useStartCheckout`)
+- **ผล:** Buy Now ไม่เปลี่ยนตะกร้า และตะกร้าที่ราคาเปลี่ยนยังไม่รับทราบหรือของไม่พอ สั่งไม่ได้จนกว่าแก้ในตะกร้า
+
+## ADR-030 · 2026-12-10 · Primitive สต็อกอยู่ใน `@repo/db` ให้ api และ worker ใช้ร่วม
+- **บริบท:** กฎ "business logic และ DB write อยู่ใน apps/api" แต่ job ตามเวลา (ปลดจอง, หมดเวลาจ่าย) รันใน worker
+- **ตัดสินใจ:** `reserve`, `release`, `commitSale` อยู่ใน `packages/db/src/stock.ts` (export เป็น `stock`) เขียน `inventory_movements` ทุกครั้ง · worker เรียกเฉพาะ primitive เหล่านี้และ SQL ที่มีเงื่อนไขสถานะ (`where status = 'pending_payment' and payment_expires_at < now()`) จึงไม่ชนกับ webhook ที่ lock แถวเดียวกัน ส่วนการตัดสินใจทางธุรกิจอื่นยังอยู่ใน api
+- **ผล:** ตรวจได้ด้วย SQL ว่าผลรวม movements = inventory (ใช้ใน integration และหลัง E2E) · raw SQL ใน primitive ต้องส่งเวลาเป็น `toISOString()` + `::timestamptz` และรันทีละ statement (techContext)

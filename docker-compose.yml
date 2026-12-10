@@ -69,6 +69,7 @@ services:
       DATABASE_URL: postgres://postgres:postgres@postgres:5432/web_clone_amazon
       REDIS_URL: redis://redis:6379
       SMTP_HOST: mailpit
+      API_INTERNAL_URL: http://api:4000
     ports: ["4001:4001"]
     depends_on:
       postgres: { condition: service_healthy }

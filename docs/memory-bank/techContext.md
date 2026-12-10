@@ -68,6 +68,16 @@
 - **งานที่ต้องทำหลัง login** ใช้ Better Auth `hooks.after` + `ctx.context.newSession` (ครอบ auto sign-in หลังยืนยันอีเมลด้วย) ส่วน `databaseHooks.session.create` ไม่เห็น cookie ของ request
 - **งานตามเวลาใน BullMQ 6** ใช้ `queue.upsertJobScheduler(id, { pattern, tz })` ตอน worker start (หลาย instance ได้ schedule เดียว) ไม่ใช้ `repeat` แบบเก่า
 
+- **ส่ง `Date` เป็น parameter ของ raw `sql` (postgres-js ผ่าน drizzle) ได้ค่าผิด** (500) ให้ส่ง `date.toISOString()` แล้ว cast `::timestamptz` ใน SQL
+- **postgres-js รันหลาย statement ใน query ที่มี parameter ไม่ได้** แยกเป็น `execute` ทีละคำสั่ง (ดู `packages/db/src/stock.ts`)
+- **`bun run test:integration orders -t "a b"` บน Windows แตก quote** ใช้ regex ไม่มีช่องว่าง เช่น `-t failed.payment`
+- **`POST /api/account/addresses` ตอบ 201** ไม่ใช่ 200 (test ต้องเช็ค 201)
+- **Better Auth ตรวจ `Origin` เมื่อ request มี cookie** (403 ถ้าไม่มี) `context.request` ของ Playwright ไม่ส่ง Origin เอง helper `createVerifiedUser` จึงใส่ `origin` ให้ (เจอเมื่อมี cookie ตะกร้า guest อยู่ก่อน)
+- **E2E desktop กับ mobile รันพร้อมกัน** test ที่นับสต็อกต้องใช้ variant แยกต่อ project (`perProject()` ใน `e2e/checkout.spec.ts`)
+- **ลบ order ที่ยัง `pending_payment` ทิ้ง reservation หายแบบ cascade แต่ `inventory.reserved` ค้าง** ต้องปลดการจองก่อน (`e2e/global-teardown.ts` ทำแล้ว) ตรวจด้วย SQL ผลรวม movements = inventory
+- **หน้า PDP cache ข้อมูลสินค้า 60 วิ** (ADR-014) หลัง re-seed ใน dev ปุ่มจะส่ง variant id เก่า (404) จนกว่า cache หมด และ E2E เช็คสต็อกผ่าน API แทนหน้า PDP
+- **คลิกก่อน hydrate หายเฉย ๆ** (หน้าที่โหลดเต็ม เช่นหลัง `window.location.assign` ไปหน้าจ่าย) ปุ่มสำคัญใช้ `useHydrated()` ปิดไว้ก่อน Playwright จะรอปุ่ม enabled เอง
+
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ
 - R2 จริงยังไม่มี key ตอน dev ใช้ RustFS (ADR-008) และ key ของ dev อยู่ใน `.env.example`

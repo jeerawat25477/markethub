@@ -12,8 +12,8 @@
 | 1 | Catalog + หน้าร้าน | ✅ เสร็จ |
 | 2 | Auth + บัญชีผู้ใช้ | ✅ เสร็จ |
 | 3 | ตะกร้า + Wishlist | ✅ เสร็จ |
-| 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ⬜ ถัดไป |
-| 5 | Seller Center | ⬜ |
+| 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ✅ เสร็จ |
+| 5 | Seller Center | ⬜ ถัดไป |
 | 6 | หลังการขาย + Ledger | ⬜ |
 | 7 | Admin Dashboard | ⬜ |
 | 8 | Hardening + Deploy | ⬜ |

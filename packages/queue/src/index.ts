@@ -10,6 +10,8 @@ export const QUEUES = {
   email: "email",
   /** Scheduled housekeeping (repeatable jobs). */
   maintenance: "maintenance",
+  /** Mock payment gateway: delivers signed webhooks to the API. */
+  payments: "payments",
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -21,6 +23,15 @@ export const EmailJob = T.Object({
 });
 export type EmailJob = Static<typeof EmailJob>;
 
+/** The mock gateway reporting a payment result to the API (ADR-002). */
+export const MockWebhookJob = T.Object({
+  eventId: T.String({ minLength: 1 }),
+  providerRef: T.String({ minLength: 1 }),
+  outcome: T.Union([T.Literal("succeeded"), T.Literal("failed")]),
+  amount: T.Integer({ minimum: 1 }),
+});
+export type MockWebhookJob = Static<typeof MockWebhookJob>;
+
 /**
  * Outbox routing: an `outbox_events.type` maps to the queue and job that handle it.
  * Producers write the event in the same DB transaction as their data; the
@@ -28,6 +39,7 @@ export type EmailJob = Static<typeof EmailJob>;
  */
 export const OUTBOX_ROUTES = {
   "email.send": { queue: QUEUES.email, job: "send", schema: EmailJob },
+  "payment.mock_webhook": { queue: QUEUES.payments, job: "deliver", schema: MockWebhookJob },
 } as const satisfies Record<string, { queue: QueueName; job: string; schema: TSchema }>;
 export type OutboxEventType = keyof typeof OUTBOX_ROUTES;
 export type OutboxPayload<E extends OutboxEventType> = Static<(typeof OUTBOX_ROUTES)[E]["schema"]>;
@@ -68,3 +80,4 @@ export const createQueue = <D = unknown>(name: QueueName, url: string) =>
       removeOnFail: { age: 7 * 24 * 3600 },
     },
   });
+export * from "./webhook-signature";

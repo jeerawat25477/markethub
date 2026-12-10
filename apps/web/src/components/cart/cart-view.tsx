@@ -12,6 +12,7 @@ import { cartUnits, optionsLabel } from "@/lib/cart";
 import { money } from "@/lib/catalog";
 import { apiSend } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
+import { useStartCheckout } from "@/components/checkout/use-start-checkout";
 import { useCart } from "./cart-provider";
 
 const iconButton =
@@ -184,8 +185,35 @@ export function CartView({ initial }: { initial: CartDto }) {
           </div>
         </dl>
         <p className="mt-2 text-xs text-muted-foreground">{t("totalNote")}</p>
-        <p className="mt-4 rounded-md bg-muted px-3 py-2 text-center text-sm text-muted-foreground">{t("checkoutSoon")}</p>
+        <CheckoutButton blocked={cart.hasIssues || cart.summary.itemCount === 0} />
       </aside>
+    </div>
+  );
+}
+
+/** Goes to checkout (guests sign in first). Disabled while a line needs attention. */
+function CheckoutButton({ blocked }: { blocked: boolean }) {
+  const t = useTranslations("Cart");
+  const { start, starting, ready } = useStartCheckout();
+  return (
+    <div className="mt-4 space-y-2">
+      <button
+        type="button"
+        data-testid="checkout"
+        disabled={!ready || blocked || starting}
+        aria-describedby={blocked ? "checkout-blocked" : undefined}
+        onClick={async () => {
+          if (!(await start({ source: "cart" }))) toast.error(t("checkoutFailed"));
+        }}
+        className="h-11 w-full rounded-full bg-cta px-4 text-sm font-semibold text-cta-foreground hover:bg-cta-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:cursor-not-allowed disabled:opacity-60"
+      >
+        {starting ? t("checkoutStarting") : t("checkout")}
+      </button>
+      {blocked && (
+        <p id="checkout-blocked" className="text-center text-xs text-muted-foreground">
+          {t("checkoutBlocked")}
+        </p>
+      )}
     </div>
   );
 }

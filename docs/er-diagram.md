@@ -1,6 +1,6 @@
 # ER Diagram
 
-> สร้างจาก schema จริงใน Postgres หลัง migration `0007` (Phase 3, 2026-12-10) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
+> สร้างจาก schema จริงใน Postgres หลัง migration `0009` (Phase 4, 2026-12-10) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
 > ตารางอยู่ใน `packages/db/src/schema/` · `auth.ts` generate จาก Better Auth CLI ห้ามแก้มือ
 
 **อ่านอย่างไร:** `PK` primary key · `FK` foreign key · `UK` unique · `"nullable"` = เว้นว่างได้ · เส้น `A ||--o{ B` = A หนึ่งแถวมี B ได้หลายแถว (ชื่อบนเส้นคือคอลัมน์ FK)
@@ -12,6 +12,11 @@
 - `addresses`: มี default ได้ 1 ที่ต่อ user (partial unique index `addresses_one_default_idx`) และลบแบบ soft delete (`deleted_at`)
 - `cart_items` มีแถวเดียวต่อ `(cart_id, variant_id)` (เพิ่มซ้ำ/merge จะบวกจำนวน) จำนวน 1–10 · `carts` เป็นของ user หรือของ guest (`guest_token_hash`) อย่างใดอย่างหนึ่ง (check `carts_owner_chk`)
 - `geo_subdistricts.search_text` มี GIN trigram index ไว้ค้นหาชื่อ/รหัสไปรษณีย์
+- `orders` เก็บ snapshot ที่อยู่ (`shipping_address`) และ `order_items` เก็บ snapshot ชื่อ/SKU/ตัวเลือก/รูป/ราคา จึงไม่เปลี่ยนตามสินค้าหรือที่อยู่ที่แก้ทีหลัง · `order_items.variant_id` เป็น null ได้ถ้า variant ถูกลบ
+- check ในตาราง: `orders.total = subtotal − discount + shipping` และ status ทุกตัวต้องอยู่ในรายการของ state machine (`apps/api/src/modules/orders/state.ts`)
+- `payments` มีได้แค่ 1 แถวที่ `pending`/`succeeded` ต่อ order (partial unique `payments_order_live_uq`) · `payment_events.provider_event_id` unique จึงประมวลผล webhook ซ้ำไม่ได้
+- `inventory_movements` เพิ่มได้อย่างเดียว ผลรวม `delta_on_hand`/`delta_reserved` ต่อ variant = `inventory.on_hand`/`reserved` เสมอ (seed เขียน `initial`)
+- `shipping_methods.store_id` null = ค่ากลางของแพลตฟอร์ม (unique `(store_id, code)` แบบ nulls not distinct) · `idempotency_keys` unique `(user_id, scope, key)`
 
 
 ## Auth (Better Auth)
@@ -102,8 +107,8 @@ erDiagram
     timestamptz updated_at
     timestamptz deleted_at "nullable"
   }
-  user ||--o{ addresses : "user_id"
   geo_subdistricts ||--o{ addresses : "subdistrict_id"
+  user ||--o{ addresses : "user_id"
   user ||--o{ user_profiles : "user_id"
 ```
 
@@ -257,15 +262,15 @@ erDiagram
   categories ||--o{ categories : "parent_id"
   product_variants ||--o{ flash_deals : "variant_id"
   product_variants ||--o{ inventory : "variant_id"
-  products ||--o{ product_attribute_values : "product_id"
   attributes ||--o{ product_attribute_values : "attribute_id"
+  products ||--o{ product_attribute_values : "product_id"
+  media_assets ||--o{ product_images : "media_asset_id"
   products ||--o{ product_images : "product_id"
   product_variants ||--o{ product_images : "variant_id"
-  media_assets ||--o{ product_images : "media_asset_id"
   products ||--o{ product_variants : "product_id"
-  stores ||--o{ products : "store_id"
-  categories ||--o{ products : "category_id"
   brands ||--o{ products : "brand_id"
+  categories ||--o{ products : "category_id"
+  stores ||--o{ products : "store_id"
   user ||--o{ stores : "owner_user_id"
 ```
 
@@ -306,12 +311,178 @@ erDiagram
   carts ||--o{ cart_items : "cart_id"
   product_variants ||--o{ cart_items : "variant_id"
   user ||--o{ carts : "user_id"
-  wishlists ||--o{ wishlist_items : "wishlist_id"
   product_variants ||--o{ wishlist_items : "variant_id"
+  wishlists ||--o{ wishlist_items : "wishlist_id"
   user ||--o{ wishlists : "user_id"
 ```
 
-## ไฟล์และงานเบื้องหลัง
+## Checkout และคำสั่งซื้อ
+
+```mermaid
+erDiagram
+  shipping_methods {
+    uuid id PK
+    uuid store_id FK,UK "nullable"
+    text code UK
+    text name_th
+    text name_en
+    integer fee_amount
+    integer free_threshold_amount "nullable"
+    text currency
+    integer eta_days_min
+    integer eta_days_max
+    boolean is_active
+    integer position
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  checkout_sessions {
+    uuid id PK
+    text user_id FK
+    text source
+    uuid buy_now_variant_id FK "nullable"
+    integer buy_now_quantity "nullable"
+    uuid address_id FK "nullable"
+    jsonb shipping
+    text status
+    timestamptz expires_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  orders {
+    uuid id PK
+    text number UK
+    text user_id FK
+    text status
+    text currency
+    integer subtotal_amount
+    integer discount_amount
+    integer shipping_amount
+    integer vat_amount
+    integer total_amount
+    jsonb shipping_address
+    timestamptz payment_expires_at
+    timestamptz paid_at "nullable"
+    timestamptz cancelled_at "nullable"
+    text cancel_reason "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+    text source
+  }
+  seller_orders {
+    uuid id PK
+    uuid order_id FK,UK
+    uuid store_id FK,UK
+    text store_name
+    text fulfillment_status
+    jsonb shipping_method
+    integer subtotal_amount
+    integer discount_amount
+    integer shipping_amount
+    integer vat_amount
+    integer total_amount
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  order_items {
+    uuid id PK
+    uuid seller_order_id FK
+    uuid variant_id FK "nullable"
+    text product_slug
+    text product_title
+    text sku
+    jsonb options
+    text image_key "nullable"
+    integer regular_unit_amount
+    integer unit_amount
+    integer quantity
+    integer discount_amount
+    integer line_total_amount
+    integer vat_amount
+    timestamptz created_at
+  }
+  addresses ||--o{ checkout_sessions : "address_id"
+  product_variants ||--o{ checkout_sessions : "buy_now_variant_id"
+  user ||--o{ checkout_sessions : "user_id"
+  seller_orders ||--o{ order_items : "seller_order_id"
+  product_variants ||--o{ order_items : "variant_id"
+  user ||--o{ orders : "user_id"
+  orders ||--o{ seller_orders : "order_id"
+  stores ||--o{ seller_orders : "store_id"
+  stores ||--o{ shipping_methods : "store_id"
+```
+
+## สต็อก
+
+```mermaid
+erDiagram
+  stock_reservations {
+    uuid id PK
+    uuid order_id FK
+    uuid variant_id FK
+    integer quantity
+    text status
+    timestamptz expires_at
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  inventory_movements {
+    uuid id PK
+    uuid variant_id FK
+    integer delta_on_hand
+    integer delta_reserved
+    text reason
+    uuid order_id FK "nullable"
+    text note "nullable"
+    timestamptz created_at
+  }
+  orders ||--o{ inventory_movements : "order_id"
+  product_variants ||--o{ inventory_movements : "variant_id"
+  orders ||--o{ stock_reservations : "order_id"
+  product_variants ||--o{ stock_reservations : "variant_id"
+```
+
+## การชำระเงิน
+
+```mermaid
+erDiagram
+  payments {
+    uuid id PK
+    uuid order_id FK
+    text provider
+    text provider_ref UK
+    text status
+    integer amount
+    text currency
+    timestamptz succeeded_at "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  payment_events {
+    uuid id PK
+    uuid payment_id FK
+    text provider_event_id UK
+    text type
+    jsonb payload
+    timestamptz received_at
+  }
+  refunds {
+    uuid id PK
+    uuid payment_id FK
+    integer amount
+    text currency
+    text status
+    text reason
+    text provider_ref "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  payments ||--o{ payment_events : "payment_id"
+  orders ||--o{ payments : "order_id"
+  payments ||--o{ refunds : "payment_id"
+```
+
+## ไฟล์ งานเบื้องหลัง และระบบ
 
 ```mermaid
 erDiagram
@@ -336,5 +507,26 @@ erDiagram
     timestamptz dispatched_at "nullable"
     timestamptz created_at
   }
+  idempotency_keys {
+    uuid id PK
+    text user_id FK,UK
+    text scope UK
+    text key UK
+    text request_hash
+    integer response_status "nullable"
+    jsonb response_body "nullable"
+    timestamptz created_at
+  }
+  audit_logs {
+    uuid id PK
+    text actor_type
+    text actor_id "nullable"
+    text action
+    text entity
+    text entity_id
+    jsonb data
+    timestamptz created_at
+  }
+  user ||--o{ idempotency_keys : "user_id"
   user ||--o{ media_assets : "uploaded_by"
 ```

@@ -175,3 +175,9 @@ export function deleteAddress(userId: string, id: string) {
     return listAddresses(userId, tx);
   });
 }
+
+/** One live address of the user, or null (deleted or someone else's). */
+export async function findAddress(userId: string, id: string, executor: Pick<typeof db, "execute"> = db): Promise<AddressDto | null> {
+  const [row] = await rows<AddressRow>(executor, sql`${SELECT_ADDRESS} where a.id = ${id} and a.user_id = ${userId} and a.deleted_at is null`);
+  return row ? toAddress(row) : null;
+}

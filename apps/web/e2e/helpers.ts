@@ -48,7 +48,9 @@ export const RESET_LINK = /https?:\/\/\S+\/api\/auth\/reset-password\/\S+/;
 /** Signs up through the API, opens the emailed link, and leaves the context signed in. */
 export async function createVerifiedUser(context: BrowserContext, tag: string, name = "E2E Tester") {
   const email = uniqueEmail(tag);
-  const res = await context.request.post("/api/auth/sign-up/email", { data: { email, password: PASSWORD, name } });
+  // A browser sends Origin; Better Auth checks it once the context holds a cookie (e.g. a guest cart)
+  const origin = new URL(test.info().project.use.baseURL!).origin;
+  const res = await context.request.post("/api/auth/sign-up/email", { data: { email, password: PASSWORD, name }, headers: { origin } });
   expect(res.ok()).toBeTruthy();
   const link = await linkFromMail(context.request, email, VERIFY_LINK);
   const url = new URL(link);

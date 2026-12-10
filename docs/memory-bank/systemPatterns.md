@@ -25,26 +25,29 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - Server Actions และ Client Components ต้องไม่แตะ DB หรือ secret
 - Request/response schema อยู่ใน `packages/contracts` (TypeBox / `t` ของ Elysia) และ DTO ต้องแยกจาก Drizzle model
 - Same-origin: Next rewrite `/api/*` → api ทั้ง dev และ prod ทำให้ cookie ของ Better Auth อยู่ origin เดียว
-- หน้า account/cart/checkout ตอบ `Cache-Control: no-store` และห้ามใช้ static/ISR
+- หน้า account/cart/checkout/pay ตอบ `Cache-Control: private, no-store` (`PRIVATE` ใน `proxy.ts`) และห้ามใช้ static/ISR
 
 ## เงิน
 - เก็บเป็น integer หน่วยสตางค์ คู่คอลัมน์ `currency` (ค่าเริ่มต้น `THB`) และห้ามใช้ float/`numeric` ในการคำนวณ
 - คำนวณใน `apps/api/src/modules/pricing` ที่เดียว ไม่เชื่อยอดที่ client ส่งมา
-- ลำดับ: ราคาต่อหน่วย × จำนวน → หักส่วนลดระดับสินค้า → หักคูปองระดับร้าน/ออเดอร์ → บวกค่าส่ง → VAT 7% แบบรวมในราคา (แสดงแยก)
-- การปัดเศษ: เกลี่ยส่วนลดตามสัดส่วน ปัดแบบ half-up และยกเศษที่เหลือให้รายการสุดท้าย เพื่อให้ผลรวมตรงทุกสตางค์
+- ลำดับ: ราคาต่อหน่วย × จำนวน → หักส่วนลดระดับสินค้า (flash deal) → หักคูปองระดับร้าน/ออเดอร์ (Phase 5) → บวกค่าส่งต่อร้าน (ส่งฟรีเทียบกับยอดหลังหักส่วนลด) → VAT 7% แบบรวมในราคา (แสดงแยก) ทั้งหมดผ่าน `quoteOrder()` (ADR-026)
+- VAT ต่อร้าน = `floor((14·gross + 107) / 214)` (half-up ของ gross × 7/107) แล้วเกลี่ยลงรายการ/ค่าส่ง · VAT ของ order = ผลรวมของร้าน
+- การปัดเศษ: เกลี่ยด้วย `allocate()` ตามสัดส่วน ปัดแบบ half-up และยกเศษที่เหลือให้รายการสุดท้าย เพื่อให้ผลรวมตรงทุกสตางค์
 - Order เก็บ snapshot ของชื่อ/SKU/ราคา/ส่วนลด/ภาษี/ที่อยู่ ณ ตอนซื้อ
 
 ## สต็อกและความสอดคล้องของข้อมูล
 - `inventory` แยก `on_hand`, `reserved` และ available = on_hand − reserved
 - จองด้วย conditional update ใน transaction: `UPDATE inventory SET reserved = reserved + :q WHERE variant_id = :v AND on_hand - reserved >= :q` แล้วเช็คจำนวนแถวที่ถูกแก้
 - ทุกการเปลี่ยนสต็อกต้องเขียน `inventory_movements` ทุกการเปลี่ยนเงินฝั่งผู้ขายต้องเขียน `seller_ledger_entries` (append-only)
-- Reservation มี TTL 15 นาที worker ที่ปลดการจองต้องอ่านสถานะและเวลาจาก DB ทุกครั้ง
-- จ่ายสำเร็จหลังการจองหมดอายุ: ลองจองใหม่ ถ้าไม่ได้ให้ refund อัตโนมัติ
+- ใช้ `stock.reserve/release/commitSale` จาก `@repo/db` (ADR-030) ไม่เขียน SQL สต็อกเอง
+- Reservation มี TTL 15 นาที worker ที่ปลดการจองต้องอ่านสถานะและเวลาจาก DB ทุกครั้ง (ADR-025)
+- จ่ายสำเร็จหลังการจองหมดอายุ: ลองตัดสต็อกใหม่ ถ้าไม่ได้ให้ refund อัตโนมัติ + audit log
+- เปลี่ยนสถานะ order/payment/fulfillment/refund ผ่าน `assertTransition()` (`modules/orders/state.ts`) เสมอ
 - Redis lock ใช้เสริมได้ แต่ห้ามเป็นกลไกเดียวที่กันสต็อกติดลบ
 - งาน async ส่งผ่าน **Outbox**: เรียก `enqueueOutbox(type, payload, tx)` (`apps/api/src/lib/outbox.ts`) ใน transaction เดียวกับข้อมูล แล้ว dispatcher จึงส่งต่อเข้า BullMQ
   - งานตามเวลา (ไม่ผ่าน outbox) อยู่ในคิว `maintenance` (`apps/worker/src/jobs/maintenance.ts`) เพิ่มชื่องานใน `JOBS` และ `upsertJobScheduler`
   - เพิ่มงานใหม่ทำ 3 ขั้น: เพิ่ม route ใน `OUTBOX_ROUTES` (`packages/queue`) → เขียน worker ใน `apps/worker/src/jobs/` → start ใน `apps/worker/src/index.ts`
-- การสร้าง order และการจ่ายเงินใช้ header `Idempotency-Key` ร่วมกับตาราง `idempotency_keys`
+- การสร้าง order ใช้ header `Idempotency-Key` ร่วมกับตาราง `idempotency_keys` ผ่าน `idempotent()` (ADR-028) · webhook กันซ้ำด้วย `payment_events.provider_event_id`
 
 ## State machines (ไฟล์เดียว + unit test)
 - Order: `pending_payment → paid → processing → completed` · `pending_payment|paid → cancelled`
@@ -71,6 +74,6 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - ทุกหน้าต้องมี loading (skeleton), empty, error และ success (toast) state ยกเว้นหน้าที่ต้องตอบ 404 จริงซึ่งไม่ใช้ `loading.tsx` (ADR-014)
 - filter/sort/page ของ listing อยู่ใน URL ทั้งหมด (`readListingParams`/`listingHref`/`toApiQuery` ใน `apps/web/src/lib/catalog.ts`) โดยราคาใน URL เป็นบาท ส่วนใน API เป็นสตางค์
 - รูปใน storage ที่อยู่ใต้ `public/` อ่านได้ตรงผ่าน `STORAGE_PUBLIC_URL` และแสดงด้วย `ProductImage` (SVG ไม่ผ่าน optimizer)
-- ห้ามมีปุ่มที่กดแล้วไม่เกิดผล: ฟีเจอร์ที่ยังไม่ทำ (ตะกร้า) แสดงเป็นข้อความธรรมดา
+- ห้ามมีปุ่มที่กดแล้วไม่เกิดผล: ฟีเจอร์ที่ยังไม่ทำแสดงเป็นข้อความธรรมดา · ปุ่มที่เริ่มงานสำคัญ (Buy Now, ชำระเงิน, สั่งซื้อ, จ่าย mock) ปิดไว้จน hydrate (`useHydrated()`) เพราะคลิกก่อน React ทำงานจะหายไปเฉย ๆ
 - ข้อมูลที่เก็บใน browser: ประวัติค้นหา (`mh:search-history`) และสินค้าที่ดูล่าสุด (`mh:recently-viewed`) ใน localStorage
 - ค้นหาภาษาไทยใช้ `pg_trgm` + GIN เพราะ `tsvector` ตัดคำไทยไม่ได้

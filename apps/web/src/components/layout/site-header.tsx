@@ -5,6 +5,7 @@ import { Link } from "@/i18n/navigation";
 import { getCategories } from "@/lib/catalog-api";
 import { AccountMenu } from "./account-menu";
 import { CartLink } from "./cart-link";
+import { OrdersLink } from "./orders-link";
 import { CategoryBar, CategoryDrawer } from "./category-menu";
 import { LocaleSwitcher } from "./locale-switcher";
 import { SearchBox } from "./search-box";
@@ -40,6 +41,7 @@ export function SiteHeader() {
             <LocaleSwitcher label={t("language")} />
           </Suspense>
           <AccountMenu />
+          <OrdersLink />
           <CartLink />
         </div>
       </div>

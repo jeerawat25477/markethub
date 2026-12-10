@@ -11,3 +11,4 @@ export const client = postgres(url, { connection: { TimeZone: "UTC" } });
 export const db = drizzle(client, { schema });
 export { schema };
 export * from "./search";
+export * as stock from "./stock";

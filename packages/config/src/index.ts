@@ -40,6 +40,13 @@ export const MailEnv = T.Object({
   MAIL_FROM: T.String({ default: "MarketHub <no-reply@markethub.test>" }),
 });
 
+/** Payments. Only the mock provider exists for now (ADR-002); it never moves real money. */
+export const PaymentEnv = T.Object({
+  PAYMENT_PROVIDER: T.Union([T.Literal("mock")], { default: "mock" }),
+  /** Shared secret the mock gateway signs its webhooks with. */
+  MOCK_PAYMENT_SECRET: T.String({ minLength: 32 }),
+});
+
 export const RuntimeEnv = T.Object({
   NODE_ENV: T.Union([T.Literal("development"), T.Literal("test"), T.Literal("production")], {
     default: "development",
