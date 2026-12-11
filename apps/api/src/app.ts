@@ -14,6 +14,7 @@ import { adminApplicationRoutes, applicationRoutes } from "./modules/sellers/rou
 import { sellerRoutes } from "./modules/seller/routes";
 import { internalRoutes } from "./modules/internal/routes";
 import { returnRoutes } from "./modules/returns/routes";
+import { adminRoutes } from "./modules/admin/routes";
 import { reviewRoutes } from "./modules/reviews/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 
@@ -31,6 +32,7 @@ export const app = new Elysia()
   .use(paymentRoutes)
   .use(applicationRoutes)
   .use(adminApplicationRoutes)
+  .use(adminRoutes)
   .use(sellerRoutes)
   .use(returnRoutes)
   .use(reviewRoutes)

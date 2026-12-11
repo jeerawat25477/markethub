@@ -30,14 +30,20 @@ export const reviews = pgTable(
     sellerReply: text("seller_reply"),
     repliedAt: timestamp("replied_at", { withTimezone: true }),
     status: text("status", { enum: REVIEW_STATUSES }).notNull().default("visible"),
+    /** Set when an admin hides the review (Phase 7A); cleared when shown again. */
+    hiddenReason: text("hidden_reason"),
+    hiddenAt: timestamp("hidden_at", { withTimezone: true }),
+    hiddenBy: text("hidden_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [
     check("reviews_rating_chk", sql`${t.rating} between 1 and 5`),
     check("reviews_body_chk", sql`char_length(${t.body}) <= 2000`),
     check("reviews_status_chk", sql`${t.status} in ('visible', 'hidden')`),
+    check("reviews_hidden_chk", sql`(${t.status} = 'hidden') = (${t.hiddenReason} is not null)`),
     check("reviews_reply_chk", sql`(${t.sellerReply} is null) = (${t.repliedAt} is null)`),
     index("reviews_product_idx").on(t.productId, t.createdAt),
     index("reviews_user_idx").on(t.userId, t.createdAt),
+    index("reviews_status_idx").on(t.status, t.createdAt),
   ],
 );

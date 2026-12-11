@@ -35,9 +35,15 @@ export const stores = pgTable(
     returnPolicy: text("return_policy"),
     contactEmail: text("contact_email"),
     contactPhone: text("contact_phone"),
+    /** Set by an admin when the store is suspended (Phase 7A); cleared on reinstate. */
+    suspendedReason: text("suspended_reason"),
+    suspendedAt: timestamp("suspended_at", { withTimezone: true }),
     ...timestamps,
   },
-  (t) => [check("stores_status_chk", sql`${t.status} in ('active', 'suspended')`)],
+  (t) => [
+    check("stores_status_chk", sql`${t.status} in ('active', 'suspended')`),
+    check("stores_suspended_chk", sql`(${t.status} = 'suspended') = (${t.suspendedReason} is not null)`),
+  ],
 );
 
 export const categories = pgTable(
@@ -97,6 +103,11 @@ export const products = pgTable(
     soldCount: integer("sold_count").notNull().default(0),
     /** Lower-cased title + brand + SKUs + category names; matched with ILIKE on a trigram index (ADR-012). */
     searchText: text("search_text").notNull().default(""),
+    /** Admin review (Phase 7A, ADR-045): why it was rejected or taken down, and who decided. */
+    rejectReason: text("reject_reason"),
+    submittedAt: timestamp("submitted_at", { withTimezone: true }),
+    reviewedAt: timestamp("reviewed_at", { withTimezone: true }),
+    reviewedBy: text("reviewed_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
     deletedAt: timestamp("deleted_at", { withTimezone: true }),
   },
@@ -107,6 +118,8 @@ export const products = pgTable(
     ),
     check("products_rating_chk", sql`${t.ratingAvg} between 0 and 500 and ${t.ratingCount} >= 0`),
     check("products_sold_chk", sql`${t.soldCount} >= 0`),
+    check("products_reject_chk", sql`${t.status} <> 'rejected' or ${t.rejectReason} is not null`),
+    index("products_review_queue_idx").on(t.status, t.submittedAt),
     index("products_search_trgm_idx").using("gin", sql`${t.searchText} gin_trgm_ops`),
     index("products_category_idx").on(t.status, t.categoryId),
     index("products_newest_idx").on(t.status, t.createdAt),

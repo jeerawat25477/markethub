@@ -67,7 +67,7 @@ export function AccountMenu() {
         ) : (
           <DropdownMenuItem render={<Link href="/sell" />}>{t("sell")}</DropdownMenuItem>
         )}
-        {role === "admin" ? <DropdownMenuItem render={<Link href="/admin/seller-applications" />}>{t("admin")}</DropdownMenuItem> : null}
+        {role === "admin" ? <DropdownMenuItem render={<Link href="/admin" data-testid="admin-link" />}>{t("admin")}</DropdownMenuItem> : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={signOut}>{t("signOut")}</DropdownMenuItem>
       </DropdownMenuContent>

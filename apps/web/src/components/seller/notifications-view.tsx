@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ShoppingBag, Undo2 } from "lucide-react";
+import { AlertTriangle, ShoppingBag, Undo2, CheckCircle2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import type { NotificationDto, NotificationList, UnreadCount } from "@repo/contracts";
@@ -38,7 +38,17 @@ export function NotificationsView({ data }: { data: NotificationList }) {
           ? t("orderCancelled", { number: String(n.data.orderNumber) })
           : n.type === "return.requested"
             ? t("returnRequested", { number: String(n.data.orderNumber) })
-            : t("returnShippedBack", { number: String(n.data.orderNumber) });
+            : n.type === "return.shipped_back"
+              ? t("returnShippedBack", { number: String(n.data.orderNumber) })
+              : n.type === "product.approved"
+                ? t("productApproved", { title: String(n.data.title) })
+                : n.type === "product.rejected"
+                  ? t("productRejected", { title: String(n.data.title), reason: String(n.data.reason ?? "") })
+                  : n.type === "store.suspended"
+                    ? t("storeSuspended", { reason: String(n.data.reason ?? "") })
+                    : n.type === "store.reinstated"
+                      ? t("storeReinstated")
+                      : t("payoutRecorded", { amount: money({ amount: Number(n.data.amount), currency: "THB" }, locale), reference: String(n.data.reference) });
 
   return (
     <div className="space-y-4">
@@ -56,10 +66,10 @@ export function NotificationsView({ data }: { data: NotificationList }) {
         ) : (
           <ul className="divide-y" data-testid="notifications">
             {items.map((n) => {
-              const Icon = n.type === "order.new" ? ShoppingBag : n.type === "stock.low" ? AlertTriangle : Undo2;
+              const Icon = n.type === "order.new" ? ShoppingBag : n.type === "stock.low" || n.type === "product.rejected" || n.type === "store.suspended" ? AlertTriangle : n.type.startsWith("return.") || n.type === "order.cancelled" ? Undo2 : CheckCircle2;
               return (
                 <li key={n.id} className={cn("flex items-start gap-3 py-3 text-sm", !n.read && "font-medium")} data-testid="notification" data-type={n.type}>
-                  <Icon className={cn("mt-0.5 size-4 shrink-0", n.type === "stock.low" ? "text-deal" : "text-success")} aria-hidden />
+                  <Icon className={cn("mt-0.5 size-4 shrink-0", n.type === "stock.low" || n.type === "product.rejected" || n.type === "store.suspended" ? "text-deal" : "text-success")} aria-hidden />
                   <div className="min-w-0 flex-1">
                     {n.link ? (
                       <Link href={n.link} className="hover:underline" onClick={() => !n.read && markRead({ ids: [n.id] })}>

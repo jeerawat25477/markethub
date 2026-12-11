@@ -789,3 +789,30 @@ erDiagram
     timestamptz created_at
   }
 ```
+
+## Admin ดูแลธุรกรรม (Phase 7A)
+
+- `products` เพิ่ม `reject_reason` (มีเมื่อ `rejected` เท่านั้น, check `products_reject_chk`), `submitted_at`, `reviewed_at`, `reviewed_by` (FK user, set null) · index คิวตรวจ `(status, submitted_at)` (ADR-045)
+- `stores` เพิ่ม `suspended_reason`, `suspended_at` · check `stores_suspended_chk`: มีเหตุผล ⇔ `status = suspended` (ADR-046)
+- `reviews` เพิ่ม `hidden_reason`, `hidden_at`, `hidden_by` · check `reviews_hidden_chk`: มีเหตุผล ⇔ `status = hidden`
+- `seller_payouts` ใหม่ · `seller_ledger_entries.payout_id` (unique, มี ⇔ `type = payout`, check `ledger_payout_chk`) (ADR-047)
+- `notifications.type` เพิ่ม `product.approved`, `product.rejected`, `store.suspended`, `store.reinstated`, `payout.recorded`
+
+```mermaid
+erDiagram
+  stores ||--o{ seller_payouts : "store_id"
+  seller_payouts ||--o| seller_ledger_entries : "payout_id (unique)"
+  user ||--o{ seller_payouts : "created_by"
+  user ||--o{ products : "reviewed_by"
+  user ||--o{ reviews : "hidden_by"
+  seller_payouts {
+    uuid id PK
+    uuid store_id FK
+    integer amount "> 0"
+    text currency
+    text reference "1-100 chars"
+    text note "nullable"
+    text created_by FK "nullable"
+    timestamptz created_at
+  }
+```

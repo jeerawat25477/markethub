@@ -20,6 +20,7 @@ import { DomainError, isUniqueViolation } from "../../lib/errors";
 import { storage } from "../../lib/services";
 import { type Executor, rows } from "../cart/queries";
 import { lowStockCheck } from "../notifications/notify";
+import { canTransition } from "../orders/state";
 import type { SellerContext } from "./store";
 
 export const PRODUCTS_PAGE_SIZE = 20;
@@ -196,6 +197,8 @@ export async function getProduct(ctx: SellerContext, id: string, ex: Executor = 
       lowStockThreshold: r.lowStockThreshold,
     })),
     images: images.map((i) => ({ id: i.id, url: url(i.key)!, thumbUrl: url(i.thumbKey), alt: i.alt, status: i.status, position: i.position })),
+    rejectReason: product.status === "rejected" ? product.rejectReason : null,
+    submittedAt: product.submittedAt?.toISOString() ?? null,
     publishIssues: publishIssues({
       activeVariants: variants.filter((r) => r.isActive).length,
       images: images.filter((i) => i.status !== "failed").length,
@@ -260,20 +263,28 @@ export async function updateProduct(ctx: SellerContext, id: string, body: Update
   });
 }
 
-/** draft → active (checks publishIssues), active → draft, any → archived, archived → draft. */
-export async function setStatus(ctx: SellerContext, id: string, to: "active" | "draft" | "archived") {
+const SELLER_ACTION = { pending_review: "submit", draft: "unpublish", archived: "archive" } as const;
+
+/**
+ * The seller's moves (ADR-045): submit for review (draft|rejected → pending_review, checks
+ * publishIssues), take back to draft (withdraw a submission, unpublish, restore from archive)
+ * and archive. Going live is an admin decision (modules/admin/products.ts).
+ */
+export async function setStatus(ctx: SellerContext, id: string, to: "pending_review" | "draft" | "archived") {
   return db.transaction(async (tx) => {
     const product = await ownProduct(ctx, id, tx, true);
     const from = product.status;
     if (from === to) return getProduct(ctx, id, tx);
-    if (to === "active") {
-      if (from !== "draft") throw new DomainError("invalid_transition", 409);
+    if (!canTransition("product", from, to)) throw new DomainError("invalid_transition", 409);
+    if (to === "pending_review") {
       const detail = await getProduct(ctx, id, tx);
       if (detail.publishIssues.length) throw new DomainError(`cannot_publish:${detail.publishIssues.join(",")}`, 422);
     }
-    if (to === "draft" && from !== "active" && from !== "archived") throw new DomainError("invalid_transition", 409);
-    await tx.update(p).set({ status: to }).where(eq(p.id, id));
-    await audit(tx, actor(ctx), `product.${to === "active" ? "publish" : to === "archived" ? "archive" : "unpublish"}`, "product", id, { from, to });
+    await tx
+      .update(p)
+      .set({ status: to, rejectReason: null, ...(to === "pending_review" ? { submittedAt: new Date(), reviewedAt: null, reviewedBy: null } : {}) })
+      .where(eq(p.id, id));
+    await audit(tx, actor(ctx), `product.${SELLER_ACTION[to]}`, "product", id, { from, to });
     return getProduct(ctx, id, tx);
   });
 }

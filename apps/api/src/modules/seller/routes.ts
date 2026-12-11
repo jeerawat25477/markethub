@@ -121,8 +121,8 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         { params: ProductIdParams, body: UpdateProductBody, response: { 200: SellerProductDetail, ...errors } },
       )
       .post(
-        "/products/:id/publish",
-        ({ user, params, status }) => guarded(async () => products.setStatus(await sellerContext(user.id, true), params.id, "active"), status),
+        "/products/:id/submit",
+        ({ user, params, status }) => guarded(async () => products.setStatus(await sellerContext(user.id, true), params.id, "pending_review"), status),
         { params: ProductIdParams, response: { 200: SellerProductDetail, ...errors } },
       )
       .post(
@@ -210,7 +210,7 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         "/orders/:id/pack",
         ({ user, params, status }) =>
           guarded(async () => {
-            const ctx = await sellerContext(user.id, true);
+            const ctx = await sellerContext(user.id, false); // a suspended store still owes its buyers (ADR-046)
             await db.transaction((tx) => fulfillment.pack(tx, ctx.storeId, { type: "user", id: user.id }, params.id));
             return orders.getOrder(ctx, params.id, urlFor);
           }, status),
@@ -220,7 +220,7 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         "/orders/:id/ship",
         ({ user, params, body, status }) =>
           guarded(async () => {
-            const ctx = await sellerContext(user.id, true);
+            const ctx = await sellerContext(user.id, false); // a suspended store still owes its buyers (ADR-046)
             await db.transaction((tx) => fulfillment.ship(tx, ctx.storeId, { type: "user", id: user.id }, params.id, body.carrier, body.trackingNumber));
             return orders.getOrder(ctx, params.id, urlFor);
           }, status),
@@ -230,7 +230,7 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         "/orders/:id/cancel",
         ({ user, params, body, status }) =>
           guarded(async () => {
-            const ctx = await sellerContext(user.id, true);
+            const ctx = await sellerContext(user.id, false); // a suspended store still owes its buyers (ADR-046)
             await db.transaction((tx) =>
               cancelSellerOrder(tx, params.id, { by: "seller", storeId: ctx.storeId, actor: { type: "user", id: user.id } }, body.reason.trim()),
             );
@@ -301,7 +301,7 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         "/returns/:id/approve",
         ({ user, params, status }) =>
           guarded(async () => {
-            const ctx = await sellerContext(user.id, true);
+            const ctx = await sellerContext(user.id, false); // a suspended store still owes its buyers (ADR-046)
             await db.transaction((tx) => returns.approveReturn(tx, ctx.storeId, { type: "user", id: user.id }, params.id));
             return returnFor(ctx, params.id);
           }, status),
@@ -311,7 +311,7 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         "/returns/:id/reject",
         ({ user, params, body, status }) =>
           guarded(async () => {
-            const ctx = await sellerContext(user.id, true);
+            const ctx = await sellerContext(user.id, false); // a suspended store still owes its buyers (ADR-046)
             await db.transaction((tx) => returns.rejectReturn(tx, ctx.storeId, { type: "user", id: user.id }, params.id, body.reason));
             return returnFor(ctx, params.id);
           }, status),
@@ -321,7 +321,7 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         "/returns/:id/receive",
         ({ user, params, body, status }) =>
           guarded(async () => {
-            const ctx = await sellerContext(user.id, true);
+            const ctx = await sellerContext(user.id, false); // a suspended store still owes its buyers (ADR-046)
             await db.transaction((tx) => returns.receiveReturn(tx, ctx.storeId, { type: "user", id: user.id }, params.id, body.restock));
             return returnFor(ctx, params.id);
           }, status),

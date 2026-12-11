@@ -73,12 +73,20 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - **ยกเลิก/คืนของ:** `cancelSellerOrder()` และ `modules/returns/actions.ts` · คืนสต็อกผ่าน `stock.restock` (movement `cancel`/`return`) · สถานะออเดอร์ตามร้านผ่าน `refreshOrderStatus()` (ADR-042, ADR-043)
 - **sold_count:** `changeSoldCount()` (+ตอนชำระ, −ตอนยกเลิก/คืน) · **rating:** คำนวณใหม่จาก `reviews` ทุกครั้งที่เขียน (ADR-044)
 
+## Admin (Phase 7A)
+- **โมดูล:** `apps/api/src/modules/admin/` (`products, stores, users, orders, reviews, audit, queues, dashboard`) ลงทะเบียนใน `routes.ts` ใต้ `/api/admin` ทุก route มี `permission` (ตารางสิทธิ์ต่อ route อยู่ใน `routes.ts`)
+- **ทุก action ของ admin:** lock แถวเป้าหมาย → ตรวจ state ด้วย `assertTransition` หรือ 409 ที่มีรหัส → เขียน → `audit()` → `notifyStore()` ใน tx เดียว
+- **รายการ:** `{ items, page, pageCount, total }` ผ่าน `paginate()` (25/หน้า) · audit log ใช้ cursor `(created_at, id)` เข้ารหัส base64url · action ที่ลงท้ายด้วย `.` = กรองแบบ prefix
+- **ทำแทนร้าน:** เรียกฟังก์ชันเดิมของร้าน (`returns/actions.ts`) ด้วย store id ของรายการและ actor = admin แทนการเขียน logic ซ้ำ (ADR-048)
+- **เว็บ:** หน้า `/admin/*` เป็น server component ใช้ `sellerGet` (403 → `<NoAccess kind="admin" />`) · filter อยู่ใน URL (`FilterTabs`, `SearchForm`, `Pager` ใน `components/admin/ui.tsx`) · ปุ่มที่เขียนข้อมูลใช้ `AdminAction` (dialog ยืนยัน + เหตุผล) แล้ว `router.refresh()`
+
 ## State machines (ไฟล์เดียว + unit test)
 - Order: `pending_payment → paid → processing → completed` · `pending_payment|paid|processing → cancelled`
 - Payment: `pending → succeeded | failed` · `succeeded → partially_refunded → refunded` · `succeeded → refunded`
 - Fulfillment (ต่อ seller_order): `unfulfilled → packed → shipped → delivered` · `unfulfilled|packed → cancelled`
 - Return: `requested → approved|rejected|cancelled` · `approved → shipped_back|cancelled` · `shipped_back → received → refunded`
 - Refund: `requested → approved → succeeded` · `requested → rejected`
+- Product (ADR-045): `draft → pending_review|archived` · `pending_review → active|rejected|draft|archived` · `active → rejected|draft|archived` · `rejected → pending_review|archived` · `archived → draft`
 
 ## API
 - ทุก route อยู่ใต้ `/api` และแยกเป็น `apps/api/src/modules/<domain>/routes.ts`

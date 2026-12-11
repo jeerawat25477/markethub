@@ -89,13 +89,18 @@ export const NotificationType = T.Union([
   T.Literal("order.cancelled"),
   T.Literal("return.requested"),
   T.Literal("return.shipped_back"),
+  T.Literal("product.approved"),
+  T.Literal("product.rejected"),
+  T.Literal("store.suspended"),
+  T.Literal("store.reinstated"),
+  T.Literal("payout.recorded"),
 ]);
 export type NotificationType = Static<typeof NotificationType>;
 
 export const NotificationDto = T.Object({
   id: T.String(),
   type: NotificationType,
-  /** order.new: orderNumber, total (satang) · stock.low: title, sku, available · order.cancelled / return.*: orderNumber */
+  /** order.new: orderNumber, total (satang) · stock.low: title, sku, available · order.cancelled / return.*: orderNumber · product.*: title, reason? · store.*: reason? · payout.recorded: amount (satang), reference */
   data: T.Record(T.String(), T.Union([T.String(), T.Number()])),
   link: T.Union([T.String(), T.Null()]),
   read: T.Boolean(),

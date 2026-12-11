@@ -138,6 +138,9 @@ export const SellerProductDetail = T.Object({
   attributes: T.Array(T.Object({ attributeId: T.String(), value: T.String() })),
   variants: T.Array(SellerVariantDto),
   images: T.Array(SellerImageDto),
+  /** Why an admin rejected or took it down; only while status is "rejected". */
+  rejectReason: Nullable(T.String()),
+  submittedAt: Nullable(T.String()),
   publishIssues: T.Array(PublishIssue),
   updatedAt: T.String(),
 });

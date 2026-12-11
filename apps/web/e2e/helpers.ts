@@ -1,5 +1,5 @@
 import { resolve } from "node:path";
-import { test as base, expect, type APIRequestContext, type Browser, type BrowserContext } from "@playwright/test";
+import { test as base, expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 
 export const MAILPIT = "http://localhost:8025";
@@ -96,4 +96,20 @@ export async function adminSession(browser: Browser) {
   const { email } = await createVerifiedUser(context, "admin");
   await setRole(email, "admin");
   return context;
+}
+
+/**
+ * On a seller product page: submit for review, have an admin approve it (Phase 7A), and wait
+ * until the page shows it on sale.
+ */
+export async function submitAndApprove(page: Page, browser: Browser) {
+  await page.getByTestId("publish").click();
+  await expect(page.getByTestId("product-status")).toContainText("รอตรวจ");
+  const id = new URL(page.url()).pathname.split("/").pop()!;
+  const admin = await adminSession(browser);
+  const res = await admin.request.post(`/api/admin/products/${id}/approve`);
+  expect(res.ok(), await res.text()).toBeTruthy();
+  await admin.close();
+  await page.reload();
+  await expect(page.getByTestId("product-status")).toContainText("วางขาย");
 }

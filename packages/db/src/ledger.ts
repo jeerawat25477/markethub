@@ -86,3 +86,13 @@ export async function balances(ex: Exec, storeId: string): Promise<Balances> {
   );
   return b ?? { pending: 0, available: 0 };
 }
+
+/**
+ * An admin recorded a transfer made outside the system (ADR-047): the amount leaves
+ * "available". The caller locks the store row and checks the balance first.
+ */
+export async function recordPayout(ex: Exec, p: { storeId: string; payoutId: string; amount: number }): Promise<void> {
+  await ex.execute(sql`
+    insert into seller_ledger_entries (store_id, payout_id, type, bucket, amount, note)
+    values (${p.storeId}, ${p.payoutId}, 'payout', 'available', ${-p.amount}, 'payout')`);
+}

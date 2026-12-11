@@ -249,3 +249,28 @@
 - **บริบท:** Master Prompt §5.3/§5.6 รีวิวจากผู้ซื้อจริงของสินค้าที่ซื้อแล้ว
 - **ตัดสินใจ:** `reviews.order_item_id` unique (1 รีวิวต่อรายการที่ได้รับ) เขียนได้เมื่อ seller order `delivered` และเป็นของผู้ซื้อ แก้ไขได้ · ทุกการเขียนคำนวณ `products.rating_avg` (×100) / `rating_count` ใหม่จากรีวิว `visible` ใน tx เดียวกัน (ไม่สะสมทีละขั้น) · ผู้ขายตอบได้ครั้งเดียว · หน้าสาธารณะแสดงชื่อ + อักษรแรกของนามสกุล และ badge "ผู้ซื้อจริง" · PDP อ่านรีวิวแบบไม่ cache (ผู้เขียนเห็นทันที) และ structured data ใส่ `aggregateRating` เฉพาะเมื่อมีรีวิว
 - **ผล:** ยังไม่มีรูปในรีวิว · ซ่อนรีวิว (`hidden`) เป็นงาน admin Phase 7
+
+## ADR-045 · 2026-12-11 · ตรวจสินค้าก่อนขึ้นร้าน
+- **บริบท:** ผู้ใช้เลือก (2026-12-11) ให้ admin ตรวจสินค้าก่อนขึ้นหน้าร้าน แทนการเผยแพร่ทันทีของ Phase 5A
+- **ตัดสินใจ:** state machine `product` ใน `orders/state.ts`: `draft → pending_review|archived` · `pending_review → active|rejected|draft|archived` · `active → rejected|draft|archived` · `rejected → pending_review|archived` · `archived → draft` · ผู้ขาย `POST /api/seller/products/:id/submit` (ตรวจ `publishIssues` เดิม, ตั้ง `submitted_at`, ล้าง `reject_reason`/`reviewed_*`) และถอนการส่งตรวจด้วย `/unpublish` (→ draft) · admin `POST /api/admin/products/:id/approve|reject {reason}` lock แถวแล้ว `assertTransition` (409 `already_decided`/`invalid_transition`) อนุมัติต้องผ่านการตรวจซ้ำว่าร้าน active และมีตัวเลือก+รูป (409 `not_publishable`) · `reject` จาก `active` = ระงับการขาย (`product.take_down`) · check `products_reject_chk` บังคับเหตุผลเมื่อ `rejected` · แจ้งร้าน `product.approved|rejected` · สินค้า active เดิม (seed) ไม่ต้องตรวจซ้ำ
+- **ผล:** ผู้ขายแก้สินค้าที่ขายอยู่ได้โดยไม่ต้องตรวจใหม่ (admin ระงับได้ทุกเมื่อ) · CSV import ยังสร้าง draft · E2E ที่ขายสินค้าต้องผ่าน `submitAndApprove()`
+
+## ADR-046 · 2026-12-11 · ระงับร้านและระงับผู้ใช้
+- **บริบท:** Master Prompt §7 ให้ admin ดูแลผู้ขาย/ผู้ใช้ · ผู้ใช้เลือก role คงที่ 3 ตัวพร้อมการมอบ role
+- **ตัดสินใจ:** ร้าน: `stores.status = suspended` + `suspended_reason`/`suspended_at` (check `stores_suspended_chk` ให้เหตุผลมีเมื่อระงับเท่านั้น) · catalog/PDP/ตะกร้า/checkout มองไม่เห็นสินค้าของร้านที่ไม่ active (ของเดิม) · งานแก้ไขของร้าน (สินค้า สต็อก คูปอง) ถูกปิดผ่าน `sellerContext(…, true)` แต่ pack/ship/cancel และตอบคำขอคืนใช้ `sellerContext(…, false)` เพราะร้านยังต้องส่งของที่ลูกค้าจ่ายแล้ว · ผู้ใช้: `PATCH /api/admin/users/:id/role` (seller ต้องมีแถว `store_members` ไม่งั้น 422 `no_store`) · `ban` ตั้ง `banned`/`ban_reason` และลบทุก session (session อยู่ใน Postgres อย่างเดียว ไม่มี cookie cache จึงออกจากระบบทันที) · `can()` ปฏิเสธผู้ใช้ที่ถูกแบน · ห้ามทำกับตัวเอง (409 `cannot_change_self`) และต้องเหลือ admin ที่ไม่ถูกแบนอย่างน้อย 1 คน (409 `last_admin`) · สิทธิ์ใหม่ `finance:manage`
+- **ผล:** หน้าสินค้า (PDP) ไม่ใช้ data cache แล้ว จึงขึ้น 404 ทันที ส่วนหน้าแรก/หมวด/ค้นหา cache 60 วิ สินค้าที่ถูกระงับจึงยังอยู่ในรายการได้ไม่เกิน 1 นาที (กดเข้าไปเจอ 404 และใส่ตะกร้า/สั่งซื้อไม่ได้ทันที) ข้อความใน dialog บอกไว้ · role แก้ใน DB ไม่ได้ (ตาราง `GRANTS` ในโค้ด หน้า `/admin/roles` แสดงอย่างเดียว) · ไม่มีวันหมดอายุของการแบน (`ban_expires` = null)
+
+## ADR-047 · 2026-12-11 · Payout แบบบันทึก ไม่โอนจริง
+- **บริบท:** Master Prompt §6 ห้ามจำลองว่าโอนเงินจริง · ADR-041 เว้นการจ่ายออกไว้ให้ admin
+- **ตัดสินใจ:** ตาราง `seller_payouts` (ยอด > 0, `reference` 1–100 ตัว, `note`, `created_by`) · `POST /api/admin/stores/:id/payouts` ใน tx: lock แถวร้าน → ยอด `available` (`ledger.balances`) ≥ amount ไม่งั้น 409 `insufficient_available` → insert payout → `ledger.recordPayout` (type `payout`, ถัง `available`, −amount, `payout_id`) → audit `payout.record` → แจ้งร้าน `payout.recorded` · check `ledger_payout_chk` และ unique `ledger_payout_uq` ผูก 1 แถว ledger ต่อ payout · lock ร้านทำให้ payout พร้อมกันสองครั้งไม่ทำให้ available ติดลบ
+- **ผล:** ไม่มีการยกเลิก payout (ถ้าผิดต้องใช้ `adjustment` ภายหลัง) · ผู้ขายเห็นใน `/seller/finance` ผ่าน ledger เดิม
+
+## ADR-048 · 2026-12-11 · Admin ทำแทนร้านในคำขอคืนที่ค้าง
+- **บริบท:** ADR-043 ไม่มีทางออกเมื่อร้านไม่ตอบ และคำขอค้างทำให้ ledger ไม่ release
+- **ตัดสินใจ:** "ค้าง" = `requested` นานกว่า `RETURN_ANSWER_DAYS = 3` วัน หรือ `shipped_back` นานกว่า `RETURN_RECEIVE_DAYS = 7` วัน (SQL `STALE` ใน `admin/orders.ts`, ค่าคงที่ใน contracts) · `POST /api/admin/returns/:id/approve|reject|receive` lock คำขอ ไม่ค้าง 409 `not_overdue` แล้วเรียก `approveReturn`/`rejectReturn`/`receiveReturn` เดิมด้วย store id ของคำขอและ actor = admin (อีเมล แจ้งเตือน ledger เหมือนร้านทำ, audit บันทึก admin) · สิทธิ์ `finance:manage`
+- **ผล:** admin ไม่ยกเลิกออเดอร์หรือคืนเงินเองนอกเหนือจากนี้ (หน้าออเดอร์/การเงินดูได้อย่างเดียว)
+
+## ADR-049 · 2026-12-11 · หน้าคิวงานและการ retry
+- **บริบท:** ต้องเห็นงาน BullMQ ที่ล้มเหลวและสั่งทำซ้ำได้โดยไม่ต้องเข้า Redis
+- **ตัดสินใจ:** `GET /api/admin/queues` นับงานทุกคิวใน `QUEUES` + scheduler (`getJobSchedulers`) + outbox ที่ค้าง/ล้มเหลว · `GET /:name/failed` 50 งานล่าสุด (data ตัดที่ 300 ตัวอักษร) · `POST /:name/jobs/:id/retry` (409 `not_failed`) และ `POST /:name/retry-failed` (`queue.retryJobs`) → audit `queue.retry`/`queue.retry_all` · ชื่อคิวที่ไม่รู้จัก 404 · สิทธิ์ `queues:manage` · Queue object สร้างครั้งเดียวต่อชื่อและใช้ซ้ำ
+- **ผล:** ไม่มีการลบงานหรือดูงานที่สำเร็จรายตัว · งานอีเมลที่ retry อาจส่งซ้ำถ้าเคยส่งได้บางส่วน (เตือนใน dialog)

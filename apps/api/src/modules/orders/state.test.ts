@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { FULFILLMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, REFUND_STATUSES, RETURN_STATUSES } from "@repo/db/schema";
+import { FULFILLMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, PRODUCT_STATUSES, REFUND_STATUSES, RETURN_STATUSES } from "@repo/db/schema";
 import { assertTransition, canTransition, MACHINES, TransitionError } from "./state";
 
 describe("state machines", () => {
@@ -9,6 +9,7 @@ describe("state machines", () => {
     expect(Object.keys(MACHINES.fulfillment).sort()).toEqual([...FULFILLMENT_STATUSES].sort());
     expect(Object.keys(MACHINES.refund).sort()).toEqual([...REFUND_STATUSES].sort());
     expect(Object.keys(MACHINES.return).sort()).toEqual([...RETURN_STATUSES].sort());
+    expect(Object.keys(MACHINES.product).sort()).toEqual([...PRODUCT_STATUSES].sort());
   });
 
   test("order", () => {
@@ -72,5 +73,20 @@ describe("state machines", () => {
   test("assertTransition throws a TransitionError", () => {
     expect(() => assertTransition("order", "cancelled", "paid")).toThrow(TransitionError);
     expect(() => assertTransition("order", "pending_payment", "paid")).not.toThrow();
+  });
+
+  test("product: a seller submits, an admin decides, and a live product can be taken down", () => {
+    expect(canTransition("product", "draft", "pending_review")).toBe(true);
+    expect(canTransition("product", "pending_review", "active")).toBe(true);
+    expect(canTransition("product", "pending_review", "rejected")).toBe(true);
+    expect(canTransition("product", "pending_review", "draft")).toBe(true);
+    expect(canTransition("product", "rejected", "pending_review")).toBe(true);
+    expect(canTransition("product", "active", "rejected")).toBe(true);
+    expect(canTransition("product", "archived", "draft")).toBe(true);
+    // A seller can never go live without review, and a rejected product cannot skip a new review
+    expect(canTransition("product", "draft", "active")).toBe(false);
+    expect(canTransition("product", "rejected", "active")).toBe(false);
+    expect(canTransition("product", "archived", "active")).toBe(false);
+    expect(canTransition("product", "rejected", "draft")).toBe(false);
   });
 });

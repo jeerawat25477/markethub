@@ -11,13 +11,14 @@ export const PERMISSIONS = [
   "catalog:manage", // categories, brands, attributes, banners, product approval (Phase 7)
   "orders:read:any",
   "users:manage",
-  "sellers:approve",
+  "sellers:approve", // seller applications, suspend/reinstate stores
+  "finance:manage", // record payouts to stores (Phase 7A)
   "settings:manage",
   "queues:manage",
 ] as const;
 export type Permission = (typeof PERMISSIONS)[number];
 
-const GRANTS: Record<Role, readonly Permission[]> = {
+export const GRANTS: Record<Role, readonly Permission[]> = {
   customer: ["account:manage"],
   seller: ["account:manage", "store:manage"],
   admin: PERMISSIONS,

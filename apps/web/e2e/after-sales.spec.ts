@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
-import { adminSession, createVerifiedUser, expect, otherSession, test, withDb } from "./helpers";
+import { adminSession, createVerifiedUser, expect, otherSession, test, withDb, submitAndApprove } from "./helpers";
 
 /**
  * Phase 6: the shopper cancels one order before the store packs and is refunded; a second
@@ -22,7 +22,7 @@ async function openStore(context: BrowserContext, browser: Browser) {
 }
 
 /** ฿900: above the ฿500 filter the catalog spec counts results for, since both run in parallel. */
-async function publishProduct(page: Page) {
+async function publishProduct(page: Page, browser: Browser) {
   await page.goto("/seller/products/new");
   await page.getByLabel("ชื่อสินค้า").fill(`หมอนหลังการขาย ${rand()}`);
   await page.getByLabel("รายละเอียดสินค้า").fill("สินค้าทดสอบการยกเลิก คืนสินค้า และรีวิว");
@@ -40,8 +40,7 @@ async function publishProduct(page: Page) {
   await dialog.getByLabel("สต็อกเริ่มต้น").fill("20");
   await page.getByTestId("variant-save").click();
   await expect(page.getByTestId("variant-row")).toHaveCount(1);
-  await page.getByTestId("publish").click();
-  await expect(page.getByTestId("product-status")).toContainText("วางขาย");
+  await submitAndApprove(page, browser);
   return (await page.getByTestId("view-in-store").getAttribute("href"))!;
 }
 
@@ -65,7 +64,7 @@ test("cancel before packing; receive, review and return one unit; the store sees
   test.slow();
   test.setTimeout(300_000);
   await openStore(context, browser);
-  const productHref = await publishProduct(page);
+  const productHref = await publishProduct(page, browser);
 
   const shopper = await otherSession(browser);
   const shop = await shopper.newPage();

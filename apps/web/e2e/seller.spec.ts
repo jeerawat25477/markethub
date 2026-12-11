@@ -1,4 +1,4 @@
-import { adminSession, createVerifiedUser, expect, otherSession, test } from "./helpers";
+import { adminSession, createVerifiedUser, expect, otherSession, test, submitAndApprove } from "./helpers";
 
 /**
  * Seller Center (Phase 5A): apply at /sell → an admin approves → the seller adds a product
@@ -94,8 +94,7 @@ test("apply, get approved, publish a product and shoppers can buy it", async ({ 
 
   // Publish
   await expect(page.getByTestId("publish-issues")).toHaveCount(0);
-  await page.getByTestId("publish").click();
-  await expect(page.getByTestId("product-status")).toContainText("วางขาย");
+  await submitAndApprove(page, browser);
   const href = await page.getByTestId("view-in-store").getAttribute("href");
 
   // A shopper finds it and adds it to the cart

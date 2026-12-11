@@ -106,7 +106,7 @@ export async function reviewable(userId: string, urlFor: (key: string) => string
   };
 }
 
-async function recompute(ex: Executor, productId: string) {
+export async function recompute(ex: Executor, productId: string) {
   await ex.execute(sql`
     update products p set
       rating_count = s.n,

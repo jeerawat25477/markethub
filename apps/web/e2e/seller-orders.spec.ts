@@ -1,5 +1,5 @@
 import type { Browser, BrowserContext, Page } from "@playwright/test";
-import { adminSession, createVerifiedUser, expect, otherSession, test, withDb } from "./helpers";
+import { adminSession, createVerifiedUser, expect, otherSession, test, withDb, submitAndApprove } from "./helpers";
 
 /**
  * Phase 5B: a seller makes a coupon → a shopper uses it in the cart and pays → the seller
@@ -22,7 +22,7 @@ async function openStore(context: BrowserContext, browser: Browser) {
 }
 
 /** One product at ฿600 with 10 in stock (threshold 5 by default), published; returns its page. */
-async function publishProduct(page: Page) {
+async function publishProduct(page: Page, browser: Browser) {
   await page.goto("/seller/products/new");
   await page.getByLabel("ชื่อสินค้า").fill(`กระเป๋า E2E ${rand()}`);
   await page.getByLabel("รายละเอียดสินค้า").fill("สินค้าทดสอบคูปองและการจัดส่ง");
@@ -40,8 +40,7 @@ async function publishProduct(page: Page) {
   await dialog.getByLabel("สต็อกเริ่มต้น").fill("7");
   await page.getByTestId("variant-save").click();
   await expect(page.getByTestId("variant-row")).toHaveCount(1);
-  await page.getByTestId("publish").click();
-  await expect(page.getByTestId("product-status")).toContainText("วางขาย");
+  await submitAndApprove(page, browser);
   return (await page.getByTestId("view-in-store").getAttribute("href"))!;
 }
 
@@ -49,7 +48,7 @@ test("coupon in the cart → pay → seller packs and ships → shopper confirms
   test.slow();
   test.setTimeout(240_000);
   await openStore(context, browser);
-  const productHref = await publishProduct(page);
+  const productHref = await publishProduct(page, browser);
   const code = `E2E${rand().toUpperCase()}`;
 
   // Seller makes a ฿100-off coupon with a ฿500 minimum

@@ -22,9 +22,10 @@ export function ProductEditor({ initial, meta }: { initial: SellerProductDetail;
   const [busy, setBusy] = useState(false);
   const onChange = useCallback((p: SellerProductDetail) => setProduct(p), []);
 
+  // "publish" sends the product for review (ADR-045); an admin puts it on sale
   async function setStatus(action: "publish" | "unpublish" | "archive") {
     setBusy(true);
-    const path = `/api/seller/products/${product.id}${action === "archive" ? "" : `/${action}`}`;
+    const path = `/api/seller/products/${product.id}${action === "archive" ? "" : action === "publish" ? "/submit" : "/unpublish"}`;
     const { data, error } = await apiSend<SellerProductDetail>(action === "archive" ? "DELETE" : "POST", path);
     setBusy(false);
     if (error) return void toast.error(te(errorKey(error.code)));
@@ -52,9 +53,14 @@ export function ProductEditor({ initial, meta }: { initial: SellerProductDetail;
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          {product.status === "draft" ? (
+          {product.status === "draft" || product.status === "rejected" ? (
             <button type="button" className={primaryButton} disabled={busy || !hydrated || product.publishIssues.length > 0} onClick={() => setStatus("publish")} data-testid="publish">
-              {t("publish")}
+              {t(product.status === "rejected" ? "resubmit" : "publish")}
+            </button>
+          ) : null}
+          {product.status === "pending_review" ? (
+            <button type="button" className={secondaryButton} disabled={busy || !hydrated} onClick={() => setStatus("unpublish")} data-testid="withdraw">
+              {t("withdraw")}
             </button>
           ) : null}
           {product.status === "active" ? (
@@ -73,7 +79,18 @@ export function ProductEditor({ initial, meta }: { initial: SellerProductDetail;
           )}
         </div>
       </header>
-      {product.status === "draft" && product.publishIssues.length > 0 ? (
+      {product.status === "pending_review" ? (
+        <p role="status" className="rounded-md border bg-amber-50 px-3 py-2 text-sm text-amber-950" data-testid="review-pending">
+          {t("pendingNotice")}
+        </p>
+      ) : null}
+      {product.status === "rejected" && product.rejectReason ? (
+        <div role="status" className="rounded-md border border-destructive/40 bg-destructive/5 px-3 py-2 text-sm" data-testid="review-rejected">
+          <p className="font-medium text-destructive">{t("rejectedNotice")}</p>
+          <p className="whitespace-pre-line">{product.rejectReason}</p>
+        </div>
+      ) : null}
+      {(product.status === "draft" || product.status === "rejected") && product.publishIssues.length > 0 ? (
         <div role="status" className="rounded-md border bg-amber-50 px-3 py-2 text-sm text-amber-950" data-testid="publish-issues">
           <p className="font-medium">{t("beforePublish")}</p>
           <ul className="list-disc pl-5">

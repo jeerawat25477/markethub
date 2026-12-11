@@ -2,13 +2,14 @@
  * Every status change in the shop goes through here (systemPatterns.md § State machines).
  * One table per machine: from → the statuses it may move to.
  */
-import type { FULFILLMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, REFUND_STATUSES, RETURN_STATUSES } from "@repo/db/schema";
+import type { FULFILLMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, PRODUCT_STATUSES, REFUND_STATUSES, RETURN_STATUSES } from "@repo/db/schema";
 
 type OrderStatus = (typeof ORDER_STATUSES)[number];
 type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
 type RefundStatus = (typeof REFUND_STATUSES)[number];
 type ReturnStatus = (typeof RETURN_STATUSES)[number];
+type ProductStatus = (typeof PRODUCT_STATUSES)[number];
 
 export const MACHINES = {
   order: {
@@ -48,6 +49,15 @@ export const MACHINES = {
     cancelled: [],
     refunded: [],
   } satisfies Record<ReturnStatus, ReturnStatus[]>,
+  // ADR-045: a seller submits, an admin approves or rejects; an admin can take a live product down
+  // (active → rejected); "draft" from active/archived is the seller unpublishing or restoring.
+  product: {
+    draft: ["pending_review", "archived"],
+    pending_review: ["active", "rejected", "draft", "archived"],
+    active: ["rejected", "draft", "archived"],
+    rejected: ["pending_review", "archived"],
+    archived: ["draft"],
+  } satisfies Record<ProductStatus, ProductStatus[]>,
 } as const;
 
 export type Machine = keyof typeof MACHINES;

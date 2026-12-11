@@ -85,13 +85,20 @@
 - **TypeBox union จาก array:** `t.Union(ARR.map((x) => t.Literal(x)))` ได้ type `never` ทำให้ handler ของ route type พัง ให้เขียน literal ทีละตัว (`CouponIssueReason`, `Carrier`) · ไม่มี `t.Numeric` ใน contracts ใช้ `t.Number` (query string แปลงให้เอง)
 - **`guarded()` ใน route ที่ตอบได้หลาย status:** ส่ง `status` เป็น `(code: never, body: never) => never` ไม่งั้น TS จำกัด status ไว้แค่ที่เคยประกาศ (เช่น 404|409) แล้ว 422 ใหม่ไม่ผ่าน
 - **E2E ที่นับอีเมลของผู้ขาย:** ผู้ขายได้อีเมลยืนยันตอนสมัครด้วย ให้กรองด้วยหัวเรื่องที่มีเลขออเดอร์
-- **dev API ขึ้นช้ากว่า 60 วิ ครั้งแรก** (webServer ของ Playwright timeout) ให้ start `dev:api`/`dev:worker`/`dev:web` เองก่อน Playwright จะ reuse
+- **Playwright webServer timeout ที่ `dev:api`:** `/api/health` ตอบ 503 จนกว่าจะมี worker ฟังคิว email แต่ Playwright รอ API ก่อนจะ start worker จึงค้างครบ 60 วิ (ตอน Docker worker เปิดอยู่จะไม่เจอ) ให้ start `dev:api`/`dev:worker`/`dev:web` เองก่อน Playwright จะ reuse
 - **Playwright `getByLabel`** จับแบบ substring: "จำนวน" ไปเจอ select ที่มีตัวเลือก "ตั้งจำนวนใหม่" ด้วย ใช้ `{ exact: true }`
 - **สคริปต์แก้ไฟล์ด้วย `node -e`/heredoc ที่มี `${…}`:** node ตีความเป็น template ของสคริปต์เอง (ReferenceError) ให้เขียนสคริปต์เป็นไฟล์แล้วแทน `${` ด้วยตัวแปร หรือใช้ Edit tool
 - **ข้อมูลที่ผู้ใช้เพิ่งเขียนบนหน้าที่ cache:** `apiGet(…, { revalidate })` ใช้ data cache ตาม URL ร่วมกันทุกคน (PDP เคย cache รีวิวว่าง 60 วิ) ข้อมูลที่ต้องเห็นทันทีหลังเขียน ให้เรียกแบบไม่ใส่ `revalidate`
 - **E2E ที่สร้างสินค้ารันขนานกับ catalog spec:** สินค้าของ spec อื่นที่อยู่หมวดเสื้อผ้าและราคา ≤ ฿500 ทำให้จำนวนผลค้น "เสื้อ" ใน `catalog.spec.ts` เพี้ยน ให้ตั้งราคาสูงกว่านั้น
 - **Suspense ระหว่าง stream:** element ใน Suspense อาจมี 2 ชุดชั่วขณะ (ชุดซ่อนก่อนสลับ) locator แบบ strict จะชน ใช้ `.first()`
 - **E2E ที่กดปุ่มแล้ว `goto` ทันที:** request อาจยังไม่ส่ง ให้รอผลบนหน้า (ปุ่มหาย/สถานะเปลี่ยน) ก่อนเปลี่ยนหน้า
+- **`fetch` ที่ใส่ `revalidate` เก็บแค่ response 200:** ถ้า endpoint เคยตอบ 200 แล้วกลายเป็น 404 (สินค้าถูกระงับ/เก็บ) Next จะเสิร์ฟของเก่าใน cache ไปเรื่อย ๆ (จน restart) เพราะ 404 ไม่ถูกเก็บทับ ข้อมูลที่ "หายได้" ห้ามใช้ `revalidate` (`getProduct` ใน `lib/product-api.ts` จึงไม่ cache)
+- **รูปสินค้าที่ insert เองในเทสต์:** `media_assets.key` ต้องขึ้นต้นด้วย `public/` ไม่งั้น `storage.publicUrl` throw แล้ว endpoint ที่แสดงรูป (ตะกร้า, checkout) ตอบ 500
+- **`node -e '…'` ใน Bash ที่มี SQL:** single quote ใน SQL ปิด string ของ shell ทิ้งไปเงียบ ๆ ให้ใช้ Edit tool หรือเขียนสคริปต์ `.cjs` ด้วย heredoc `<<'EOF'`
+- **`catalog.integration.test.ts` นับสินค้า active ของ seed = 63:** เทสต์ที่สร้างสินค้า active ต้องเก็บกวาด (`admin.integration.test.ts` archive สินค้าของร้าน `it7-%` ใน `afterAll`)
+- **สินค้าใหม่ไม่ขึ้นร้านเองแล้ว (ADR-045):** เทสต์ที่ต้องการสินค้าที่ขายอยู่ต้องให้ admin อนุมัติ (E2E: `submitAndApprove()` ใน `e2e/helpers.ts`)
+- **`bun run test:integration -- -t "ชื่อมีช่องว่าง"` บน Windows:** cmd ตัด path ผิด ให้รันทั้งชุด หรือใช้ชื่อที่ไม่มีช่องว่าง
+- **คีย์ข้อความ next-intl ไม่ถูกตรวจด้วย type:** คีย์ที่หายจะเห็นตอน render เท่านั้น ตรวจว่า th/en มีคีย์ตรงกัน และคีย์ที่หน้าใหม่ใช้มีอยู่จริง ก่อนจบงาน
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ

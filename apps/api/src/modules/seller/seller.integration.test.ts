@@ -148,13 +148,13 @@ d("seller applications", () => {
 });
 
 d("seller catalog", () => {
-  test("create → variants → image → publish → shoppers find it", async () => {
+  test("create → variants → image → submit → admin approves → shoppers find it", async () => {
     const boss = await admin();
     const { client } = await seller(boss);
     const title = `Integration Publish ${Math.random().toString(36).slice(2, 7)}`;
     const id = await draftProduct(client, title);
 
-    const early = await client.request("POST", `/api/seller/products/${id}/publish`);
+    const early = await client.request("POST", `/api/seller/products/${id}/submit`);
     expect(early.status).toBe(422);
     expect(early.body.error).toBe("cannot_publish:no_variant,no_image");
 
@@ -169,8 +169,14 @@ d("seller catalog", () => {
 
     const { detail } = await addImage(client, id);
     expect(detail.publishIssues).toEqual([]);
-    const published = await client.request("POST", `/api/seller/products/${id}/publish`);
-    expect(published.status).toBe(200);
+    // Submitting waits for review (ADR-045): shoppers do not see it yet
+    const submitted = await client.request("POST", `/api/seller/products/${id}/submit`);
+    expect(submitted.status).toBe(200);
+    expect(submitted.body.status).toBe("pending_review");
+    expect(submitted.body.submittedAt).not.toBeNull();
+    expect((await new Client().request("GET", `/api/catalog/products/${submitted.body.slug}`)).status).toBe(404);
+    expect((await boss.request("POST", `/api/admin/products/${id}/approve`)).body.status).toBe("active");
+    const published = await client.request("GET", `/api/seller/products/${id}`);
     expect(published.body.status).toBe("active");
 
     const pdp = await new Client().request("GET", `/api/catalog/products/${published.body.slug}`);
@@ -226,10 +232,10 @@ d("seller catalog", () => {
     expect((await b.client.request("GET", "/api/seller/products")).body.items.some((p: { id: string }) => p.id === id)).toBe(false);
 
     // A suspended store can look but not change anything
-    await db.execute(sql`update stores set status = 'suspended' where id = ${a.storeId}`);
+    await db.execute(sql`update stores set status = 'suspended', suspended_reason = 'integration test' where id = ${a.storeId}`);
     expect((await a.client.request("GET", `/api/seller/products/${id}`)).status).toBe(200);
     expect((await a.client.request("PATCH", `/api/seller/products/${id}`, { title: "ใหม่" })).body).toEqual({ error: "store_suspended" });
-    await db.execute(sql`update stores set status = 'active' where id = ${a.storeId}`);
+    await db.execute(sql`update stores set status = 'active', suspended_reason = null where id = ${a.storeId}`);
   });
 });
 
