@@ -45,7 +45,7 @@ export async function listItems(userId: string, urlFor: (key: string) => string)
     join product_variants pv on pv.id = wi.variant_id
     ${VARIANT_JOINS}
     left join lateral (
-      select m.storage_key, pi.alt from product_images pi join media_assets m on m.id = pi.media_asset_id
+      select coalesce(m.thumb_key, m.storage_key) as storage_key, pi.alt from product_images pi join media_assets m on m.id = pi.media_asset_id and m.status <> 'failed'
       where pi.product_id = p.id order by (pi.variant_id = pv.id) desc nulls last, pi.position limit 1
     ) img on true
     left join lateral (

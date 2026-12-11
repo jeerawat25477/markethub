@@ -179,3 +179,28 @@
 - **บริบท:** กฎ "business logic และ DB write อยู่ใน apps/api" แต่ job ตามเวลา (ปลดจอง, หมดเวลาจ่าย) รันใน worker
 - **ตัดสินใจ:** `reserve`, `release`, `commitSale` อยู่ใน `packages/db/src/stock.ts` (export เป็น `stock`) เขียน `inventory_movements` ทุกครั้ง · worker เรียกเฉพาะ primitive เหล่านี้และ SQL ที่มีเงื่อนไขสถานะ (`where status = 'pending_payment' and payment_expires_at < now()`) จึงไม่ชนกับ webhook ที่ lock แถวเดียวกัน ส่วนการตัดสินใจทางธุรกิจอื่นยังอยู่ใน api
 - **ผล:** ตรวจได้ด้วย SQL ว่าผลรวม movements = inventory (ใช้ใน integration และหลัง E2E) · raw SQL ใน primitive ต้องส่งเวลาเป็น `toISOString()` + `::timestamptz` และรันทีละ statement (techContext)
+
+## ADR-031 · 2026-12-11 · เปิดร้านผ่านคำขอที่ admin อนุมัติ และ role อ่านจาก DB ทุก request
+- **บริบท:** Master Prompt §6 ให้ผู้ใช้สมัครเป็นผู้ขายแล้วรอ admin อนุมัติ ร้านใน seed ไม่มีเจ้าของ
+- **ตัดสินใจ:** ตาราง `seller_applications` (partial unique: คำขอ `pending` ได้ 1 ใบต่อคน และ slug ที่รออยู่ห้ามซ้ำ) · อนุมัติใน transaction เดียว: lock คำขอ → สร้าง `stores` + `store_members` (`owner`) → `user.role = 'seller'` (admin คงเป็น admin) → audit → อีเมลผ่าน outbox · ปฏิเสธต้องมีเหตุผลและยื่นใหม่ได้ · ร้านของผู้ขายหาจาก `store_members` (ตอนนี้ 1 คน 1 ร้าน, unique `user_id`) ไม่ใช่ `stores.owner_user_id`
+- **ผล:** role อ่านจาก DB ทุก request (ไม่มี cookie cache) จึงเข้า Seller Center ได้ทันทีหลังอนุมัติ · admin คนแรกตั้งด้วย `bun run user:role <email> admin` (เขียน audit) · ร้าน `suspended` ดูได้แต่แก้ไม่ได้ (403 `store_suspended`)
+
+## ADR-032 · 2026-12-11 · สินค้าขายได้ทันทีเมื่อผู้ขายกดเผยแพร่
+- **บริบท:** ผู้ใช้เลือก (2026-12-10) ไม่ต้องรอ admin ตรวจสินค้าทุกชิ้น
+- **ตัดสินใจ:** สินค้าใหม่เป็น `draft` · `publish` ตรวจ `publishIssues` (มี variant ที่เปิดขาย ≥ 1, รูปที่ไม่ `failed` ≥ 1, ร้าน `active`) แล้วเป็น `active` · `unpublish` → `draft` · ลบ = `archived` (กู้คืนเป็น draft ได้) · variant ไม่ลบจริง ใช้ `is_active=false` เพราะ movement/ออเดอร์อ้างถึง · สินค้าที่วางขายต้องเหลือ variant เปิดขายและรูปอย่างน้อย 1
+- **ผล:** admin ระงับหรือตรวจย้อนหลังใน Phase 7 (สถานะ `pending_review`/`rejected` มีใน schema แล้วแต่ยังไม่ใช้) · หน้าสินค้า cache 60 วิ (ADR-014) จึงอาจเห็นค่าเก่าได้ไม่เกิน 1 นาที
+
+## ADR-033 · 2026-12-11 · รูปผู้ขาย: presigned PUT, worker ทำ thumbnail, ไม่ผ่าน optimizer ของ Next
+- **บริบท:** ผู้ขายอัปโหลดรูปเอง ต้องไม่ผ่าน API (ไฟล์ใหญ่) และต้องมีรูปย่อสำหรับการ์ด
+- **ตัดสินใจ:** `POST /api/seller/uploads/presign` ออก key ใต้ prefix ของร้าน (`public/stores/<id>/products|logo`, CSV ที่ `private/imports/<id>`) · หลัง PUT ผู้ขายส่ง key ให้ API ซึ่งตรวจ prefix (403 `foreign_key`), stat ขนาด/ชนิดจริง แล้วบันทึก `media_assets` (`pending`) + outbox `media.process` · worker คิว `media` ใช้ sharp อ่านขนาดและเขียน `<key>.thumb.webp` (ใส่ได้ใน 400×400) → `ready` · ไฟล์ที่อ่านไม่ได้ → `failed` ไม่ retry และไม่นับตอนเผยแพร่ · ลบรูปลบไฟล์ผ่าน outbox `media.delete` · การ์ด/ตะกร้า/wishlist ใช้ thumb เมื่อมี
+- **ผล:** `ProductImage` ใช้ `unoptimized` เสมอ: worker ทำรูปย่อแล้ว และใน Docker optimizer ของ Next ใน container ไปที่ `localhost:9000` ที่เบราว์เซอร์ใช้ไม่ได้ · PDP ยังแสดงรูปต้นฉบับ (≤ 5 MB) · worker bundle ใช้ `--external sharp` และ Docker runner ติดตั้ง sharp ให้ platform นั้น
+
+## ADR-034 · 2026-12-11 · นำเข้า CSV: worker เรียก internal endpoint ของ API ที่เซ็น HMAC
+- **บริบท:** นำเข้าเป็นงานยาวต้องอยู่นอก request แต่การเขียน catalog เป็น business logic ที่ต้องอยู่ใน apps/api
+- **ตัดสินใจ:** `POST /api/seller/imports` สร้าง `product_imports` (`queued`) + outbox `catalog.import` → worker คิว `imports` POST ไป `/api/internal/jobs/catalog-import` เซ็นด้วย `INTERNAL_JOB_SECRET` (รูปแบบเดียวกับ webhook ADR-027) → API claim (`queued|processing` → `processing`) ตรวจทุกแถวด้วย `planImport()` (pure, unit test) แล้วเขียนทีละสินค้าใน transaction และทีละ variant ใน savepoint · แถวเสียเป็น error `{row, column, message}` ไม่ทำให้ทั้งไฟล์ล้ม · สต็อกตั้งผ่าน `stock.adjust` reason `import` · ไฟล์ทั้งไฟล์ใช้ไม่ได้ (ไม่มีคอลัมน์, ว่าง, > 1,000 แถว, ไม่ใช่ UTF-8) → `failed` + `failure_reason`
+- **ผล:** เรียกซ้ำได้: งานที่เสร็จแล้วคืนสถานะเดิม งานที่ค้างครึ่งทางรันใหม่จะอัปเดตสิ่งที่สร้างไปแล้ว · handle = slug สินค้า, SKU ของร้านอื่นหรือของสินค้าอื่นในร้านเดียวกันเป็น error · รายงาน `errors.csv` กันสูตร spreadsheet (CSV injection)
+
+## ADR-035 · 2026-12-11 · `stock.adjust` สำหรับการปรับสต็อกโดยผู้ขายและการนำเข้า
+- **บริบท:** ผู้ขายตั้ง/เพิ่ม/ลดสต็อกเอง ต้องไม่ต่ำกว่าที่ลูกค้าจองไว้ และต้องมี movement ทุกครั้ง (กฎ Stock)
+- **ตัดสินใจ:** `stock.adjust(ex, variantId, {set}|{add}, "adjust"|"import", note)` ใน `@repo/db` (ADR-030) lock แถว inventory `for update` แล้วคืน `{ok:false, reason: not_found|negative|below_reserved}` หรือเขียน `on_hand` + movement ที่มี note · delta 0 ไม่เขียนอะไร
+- **ผล:** API แปลง `below_reserved`/`negative` เป็น 409 และเขียน audit `stock.adjust` · variant ใหม่เริ่มที่ on_hand 0 แล้วตั้งสต็อกเริ่มต้นผ่าน `adjust` ผลรวม movements จึงเท่ากับ inventory เสมอ

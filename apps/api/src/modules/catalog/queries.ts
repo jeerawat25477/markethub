@@ -37,7 +37,7 @@ const CARD_FROM = sql`
     where v2.product_id = p.id and v2.is_active
   ) stock on true
   left join lateral (
-    select m.storage_key, pi.alt from product_images pi join media_assets m on m.id = pi.media_asset_id
+    select coalesce(m.thumb_key, m.storage_key) as storage_key, pi.alt from product_images pi join media_assets m on m.id = pi.media_asset_id and m.status <> 'failed'
     where pi.product_id = p.id order by pi.position limit 1
   ) img on true`;
 
@@ -196,12 +196,12 @@ export async function suggest(terms: string[], q: string) {
       select p.slug, p.title, img.storage_key as "imageKey", img.alt as "imageAlt"
       from products p join stores s on s.id = p.store_id
       left join lateral (
-        select m.storage_key, pi.alt from product_images pi join media_assets m on m.id = pi.media_asset_id
+        select coalesce(m.thumb_key, m.storage_key) as storage_key, pi.alt from product_images pi join media_assets m on m.id = pi.media_asset_id and m.status <> 'failed'
         where pi.product_id = p.id order by pi.position limit 1
       ) img on true
       where ${VISIBLE} and ${textMatch(terms)}
       order by case when lower(p.title) like ${`${escapeLike(q)}%`} then 0 else 1 end,
-               word_similarity(${q}, p.search_text) desc, p.sold_count desc, p.id
+               word_similarity(${q}, p.search_text) desc, p.sold_count desc, p.slug
       limit 5`),
     rows<CategoryRow>(sql`
       select id, parent_id as "parentId", slug, name_th as "nameTh", name_en as "nameEn", icon from categories
@@ -245,7 +245,7 @@ export async function productBySlug(slug: string) {
       order by pv.position`),
     rows<{ storageKey: string; alt: string; variantId: string | null }>(sql`
       select m.storage_key as "storageKey", pi.alt, pi.variant_id as "variantId"
-      from product_images pi join media_assets m on m.id = pi.media_asset_id
+      from product_images pi join media_assets m on m.id = pi.media_asset_id and m.status <> 'failed'
       where pi.product_id = ${product.id} order by pi.position`),
     rows<{ nameTh: string; nameEn: string; value: string }>(sql`
       select a.name_th as "nameTh", a.name_en as "nameEn", v.value

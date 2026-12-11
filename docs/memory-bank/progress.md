@@ -3,6 +3,16 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-11 · Phase 5A · Seller Center: สมัครร้าน, สินค้า, รูป, สต็อก, CSV ✅
+- ✅ `bun run typecheck` ผ่านทุก workspace, `bun run --filter web lint` ผ่าน, `bun run test` ผ่าน 98 unit test (เพิ่ม: CSV parser/writer + `bahtToSatang` 17 เคส, `planImport` 5 เคส)
+- ✅ `bun run test:integration` ผ่าน 59/59 ใน 5 ไฟล์ · seller (8): สมัคร → อนุมัติ (role, ร้าน, member, audit, อีเมลใน outbox), slug/คำขอซ้ำ 409, customer เรียก admin/seller 403, ปฏิเสธแล้วยื่นใหม่ได้ · เผยแพร่ไม่ได้ถ้าขาด variant/รูป (422) แล้วเผยแพร่ → PDP + ค้นหาเจอ · ตัวเลือกซ้ำ/SKU ซ้ำ 409 · ปิด variant สุดท้ายของสินค้าที่ขาย 409 · ราคาเปลี่ยนเขียน audit · ปรับสต็อก set/add, ติดลบ/ต่ำกว่า reserved 409, ledger ตรง · ร้านอื่นได้ 404, ร้าน suspended 403 · รูปจริงผ่าน RustFS + `processMedia` ได้ thumb WebP, ไฟล์เสีย → `failed`, key ของร้านอื่น 403 · CSV แถวดี/เสียปนกัน, signature ผิด 401, รันซ้ำอัปเดต, ไฟล์ขาดคอลัมน์ `failed`
+- ✅ `bun run e2e` บน dev servers ผ่าน 60 (2 skip เดิม) และ `E2E_BASE_URL=http://localhost:3000 bun run e2e` กับ Docker (`docker compose --profile app up --build`) ผ่าน 60 · `e2e/seller.spec.ts` (desktop + Pixel 7): สมัครที่ `/sell` → admin อนุมัติ → สร้างสินค้า + อัปโหลดรูป (รอ thumb จาก worker) + 2 variant + ปรับสต็อก → เผยแพร่ → ลูกค้าเปิด PDP และใส่ตะกร้าได้ · CSV 1 แถวเสียเห็นรายงาน + `errors.csv` · customer เปิด `/seller`, `/admin/...` เห็น "ไม่มีสิทธิ์"
+- ✅ Docker: `sharp 0.35.6` โหลดได้ใน worker image, worker log มีคิว `media` และ `imports` · `curl` `/sell`, `/seller`, `/seller/products`, `/admin/seller-applications`, `/en/seller` ได้ `cache-control: private, no-store`
+- ✅ SQL หลัง E2E: ผลรวม movements = inventory ทุก variant, `reserved` = 0, ไม่เหลือร้าน `e2e-%` · audit มี `seller_application.approve`, `product.publish`, `stock.adjust`, `catalog.import`, `variant.create`
+- ✅ ตรวจด้วยตาใน browser 1280px และ 375px: Seller Center ทุกหน้า, หน้าแก้สินค้า (ตาราง variant เลื่อนแนวนอนในกล่อง), `/sell` ตอนยังไม่ login, admin · ไม่มี overflow แนวนอน · dialog เพิ่มตัวเลือกเปิดด้วย Enter, focus อยู่ที่ช่อง SKU, Esc ปิด
+- 🔧 แก้ระหว่างตรวจ: รูปที่ผู้ขายอัปโหลดทำให้ PDP พัง (`next/image` ไม่รู้จัก host ของ storage) → `ProductImage` ใช้ `unoptimized` (ADR-033) · autocomplete เสมอกันทุกค่าแล้วเรียงด้วย uuid สุ่ม ทำให้ `catalog.spec` พังหลัง re-seed → tie-break เป็น `p.slug`
+- ⚠️ ยังไม่ได้ทำ/ตรวจ: อีเมลแจ้งผลอนุมัติดูใน Mailpit ด้วยตา, หน้าร้านสาธารณะ, รูปย่อสำหรับ PDP (ยังแสดงต้นฉบับ), ลบไฟล์ใน bucket ของร้าน e2e
+
 ## 2026-12-10 · Phase 4 · Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) ✅
 - ✅ `bun run typecheck` ผ่านทุก workspace, `bun run --filter web lint` ผ่าน และ `bun run test` ผ่าน 76 unit test (เพิ่ม: state machine ทุก transition, `vatIncluded`, `allocate`, `shippingFee` ที่ขอบ ฿500, `quoteOrder`, signature ถูก/ผิด/หมดเวลา)
 - ✅ `bun run test:integration` ผ่าน 51/51 ใน 4 ไฟล์ (account, cart, catalog, orders) · orders:

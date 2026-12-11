@@ -71,6 +71,13 @@
       "when": 1796910641191,
       "tag": "0009_remarkable_the_hunter",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796914180830,
+      "tag": "0010_nasty_supreme_intelligence",
+      "breakpoints": true
     }
   ]
 }

@@ -47,6 +47,11 @@ export const PaymentEnv = T.Object({
   MOCK_PAYMENT_SECRET: T.String({ minLength: 32 }),
 });
 
+/** Shared secret for worker → API job calls (CSV imports run in the API, ADR-034). */
+export const InternalEnv = T.Object({
+  INTERNAL_JOB_SECRET: T.String({ minLength: 32 }),
+});
+
 export const RuntimeEnv = T.Object({
   NODE_ENV: T.Union([T.Literal("development"), T.Literal("test"), T.Literal("production")], {
     default: "development",

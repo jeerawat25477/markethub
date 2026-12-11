@@ -36,6 +36,13 @@ export function createStorage(env: Env) {
     write: (key: string, data: string | Uint8Array, contentType: string) =>
       client.write(key, data, { type: contentType }),
     exists: (key: string) => client.exists(key),
+    /** Size and content type of a stored object (throws when it does not exist). */
+    async stat(key: string) {
+      const s = await client.stat(key);
+      return { size: s.size, type: s.type };
+    },
+    /** The whole object as bytes (small files: images, CSV imports). */
+    read: async (key: string) => new Uint8Array(await client.file(key).arrayBuffer()),
     delete: (key: string) => client.delete(key),
     /** Round-trips a tiny object to prove credentials and bucket work. */
     async ping() {

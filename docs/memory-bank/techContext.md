@@ -78,6 +78,12 @@
 - **หน้า PDP cache ข้อมูลสินค้า 60 วิ** (ADR-014) หลัง re-seed ใน dev ปุ่มจะส่ง variant id เก่า (404) จนกว่า cache หมด และ E2E เช็คสต็อกผ่าน API แทนหน้า PDP
 - **คลิกก่อน hydrate หายเฉย ๆ** (หน้าที่โหลดเต็ม เช่นหลัง `window.location.assign` ไปหน้าจ่าย) ปุ่มสำคัญใช้ `useHydrated()` ปิดไว้ก่อน Playwright จะรอปุ่ม enabled เอง
 
+- **web dev ไม่โหลด root `.env`:** `next.config.ts` จึงไม่เห็น `STORAGE_PUBLIC_URL` (remotePatterns ว่าง) · รูปจาก storage จึงใช้ `unoptimized` (ADR-033) ถ้าวันหน้าจะเปิด optimizer ต้องส่งค่านี้ให้ทั้ง dev และ Docker build
+- **sharp ใน worker:** bundle ด้วย `--external sharp` แล้ว Docker runner ติดตั้ง `sharp` ให้ platform ของ image (alpine) · รูป PNG ที่เขียน byte เองมัก CRC ผิด ให้สร้าง fixture ด้วย sharp
+- **`bun run test:integration <filter>`:** filter เป็น substring ของ path คำว่า `seller` จะไปจับ `apps/web/e2e/seller.spec.ts` (Playwright) ด้วย ใช้ `seller.integration`
+- **E2E กับร้านของผู้ขาย:** teardown ลบสินค้า → media → ร้านของ user `e2e-…` ก่อนลบ user (products → stores เป็น `restrict`) ไฟล์ใน dev bucket ยังค้าง
+- **Playwright `getByLabel`** จับแบบ substring: "จำนวน" ไปเจอ select ที่มีตัวเลือก "ตั้งจำนวนใหม่" ด้วย ใช้ `{ exact: true }`
+
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ
 - R2 จริงยังไม่มี key ตอน dev ใช้ RustFS (ADR-008) และ key ของ dev อยู่ใน `.env.example`

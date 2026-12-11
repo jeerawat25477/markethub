@@ -27,5 +27,7 @@ ARG APP=api
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /repo/apps/${APP}/dist ./dist
+# The worker keeps sharp (native image library) out of its bundle: install it for this platform
+RUN if [ "$APP" = "worker" ]; then echo '{"dependencies":{"sharp":"0.35.6"}}' > package.json && bun install --production && rm -rf /root/.bun/install/cache; fi
 USER bun
 CMD ["bun", "dist/index.js"]

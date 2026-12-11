@@ -1,4 +1,6 @@
+import { resolve } from "node:path";
 import { test as base, expect, type APIRequestContext, type Browser, type BrowserContext } from "@playwright/test";
+import postgres from "postgres";
 
 export const MAILPIT = "http://localhost:8025";
 export const PASSWORD = "E2E-test-password-1";
@@ -71,5 +73,27 @@ export async function otherSession(browser: Browser) {
     baseURL: test.info().project.use.baseURL,
     extraHTTPHeaders: { "x-forwarded-for": randomIp() },
   });
+  return context;
+}
+
+/** Direct database access for set-up only (e.g. making an admin), like the teardown. */
+export async function withDb<T>(run: (sql: postgres.Sql) => Promise<T>): Promise<T> {
+  if (!process.env.DATABASE_URL) process.loadEnvFile(resolve(process.cwd(), "../../.env"));
+  const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  try {
+    return await run(sql);
+  } finally {
+    await sql.end();
+  }
+}
+
+export const setRole = (email: string, role: "customer" | "seller" | "admin") =>
+  withDb((sql) => sql`update "user" set role = ${role} where email = ${email}`);
+
+/** A signed-in admin in its own browser context. */
+export async function adminSession(browser: Browser) {
+  const context = await otherSession(browser);
+  const { email } = await createVerifiedUser(context, "admin");
+  await setRole(email, "admin");
   return context;
 }

@@ -1,6 +1,6 @@
 # ER Diagram
 
-> สร้างจาก schema จริงใน Postgres หลัง migration `0009` (Phase 4, 2026-12-10) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
+> สร้างจาก schema จริงใน Postgres หลัง migration `0010` (Phase 5A, 2026-12-11) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
 > ตารางอยู่ใน `packages/db/src/schema/` · `auth.ts` generate จาก Better Auth CLI ห้ามแก้มือ
 
 **อ่านอย่างไร:** `PK` primary key · `FK` foreign key · `UK` unique · `"nullable"` = เว้นว่างได้ · เส้น `A ||--o{ B` = A หนึ่งแถวมี B ได้หลายแถว (ชื่อบนเส้นคือคอลัมน์ FK)
@@ -17,6 +17,10 @@
 - `payments` มีได้แค่ 1 แถวที่ `pending`/`succeeded` ต่อ order (partial unique `payments_order_live_uq`) · `payment_events.provider_event_id` unique จึงประมวลผล webhook ซ้ำไม่ได้
 - `inventory_movements` เพิ่มได้อย่างเดียว ผลรวม `delta_on_hand`/`delta_reserved` ต่อ variant = `inventory.on_hand`/`reserved` เสมอ (seed เขียน `initial`)
 - `shipping_methods.store_id` null = ค่ากลางของแพลตฟอร์ม (unique `(store_id, code)` แบบ nulls not distinct) · `idempotency_keys` unique `(user_id, scope, key)`
+- `seller_applications`: คำขอ `pending` ได้ 1 ใบต่อ user และ slug ที่รออยู่ห้ามซ้ำ (partial unique) · ปฏิเสธต้องมี `reject_reason` (check) · `store_id` ชี้ร้านที่สร้างตอนอนุมัติ
+- `store_members`: PK `(store_id, user_id)` และ `user_id` unique (ตอนนี้ 1 คน 1 ร้าน) · ร้านของผู้ขายหาจากตารางนี้ ไม่ใช่ `stores.owner_user_id` (ADR-031)
+- `media_assets.status` `pending` → `ready`/`failed` โดย worker (`thumb_key` = รูปย่อ WebP) · `store_id` = ร้านเจ้าของไฟล์ (ADR-033)
+- `product_imports.errors` เป็น jsonb `[{row, column, message}]` (เก็บสูงสุด 2,000 รายการ) · `inventory_movements.reason` มี `adjust` และ `import` (ADR-034, ADR-035)
 
 
 ## Auth (Better Auth)
@@ -156,6 +160,11 @@ erDiagram
     text owner_user_id FK "nullable"
     timestamptz created_at
     timestamptz updated_at
+    uuid logo_media_id FK "nullable"
+    text shipping_policy "nullable"
+    text return_policy "nullable"
+    text contact_email "nullable"
+    text contact_phone "nullable"
   }
   categories {
     uuid id PK
@@ -271,6 +280,7 @@ erDiagram
   brands ||--o{ products : "brand_id"
   categories ||--o{ products : "category_id"
   stores ||--o{ products : "store_id"
+  media_assets ||--o{ stores : "logo_media_id"
   user ||--o{ stores : "owner_user_id"
 ```
 
@@ -482,6 +492,57 @@ erDiagram
   payments ||--o{ refunds : "payment_id"
 ```
 
+## ผู้ขาย
+
+```mermaid
+erDiagram
+  seller_applications {
+    uuid id PK
+    text user_id FK
+    text store_name
+    text store_slug
+    text description
+    text contact_phone
+    text business_type
+    text status
+    text reviewed_by FK "nullable"
+    timestamptz reviewed_at "nullable"
+    text reject_reason "nullable"
+    uuid store_id FK "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  store_members {
+    uuid store_id PK,FK
+    text user_id PK,FK
+    text role
+    timestamptz created_at
+  }
+  product_imports {
+    uuid id PK
+    uuid store_id FK
+    text created_by FK "nullable"
+    text file_key
+    text file_name
+    text status
+    integer total_rows
+    integer created_count
+    integer updated_count
+    integer error_count
+    jsonb errors
+    text failure_reason "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  user ||--o{ product_imports : "created_by"
+  stores ||--o{ product_imports : "store_id"
+  user ||--o{ seller_applications : "reviewed_by"
+  stores ||--o{ seller_applications : "store_id"
+  user ||--o{ seller_applications : "user_id"
+  stores ||--o{ store_members : "store_id"
+  user ||--o{ store_members : "user_id"
+```
+
 ## ไฟล์ งานเบื้องหลัง และระบบ
 
 ```mermaid
@@ -495,6 +556,9 @@ erDiagram
     integer height "nullable"
     text uploaded_by FK "nullable"
     timestamptz created_at
+    text status
+    text thumb_key "nullable"
+    uuid store_id FK "nullable"
   }
   outbox_events {
     uuid id PK
@@ -528,5 +592,6 @@ erDiagram
     timestamptz created_at
   }
   user ||--o{ idempotency_keys : "user_id"
+  stores ||--o{ media_assets : "store_id"
   user ||--o{ media_assets : "uploaded_by"
 ```

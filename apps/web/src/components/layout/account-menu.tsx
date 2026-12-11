@@ -38,6 +38,8 @@ export function AccountMenu() {
     );
   }
 
+  const role = (data.user as { role?: string | null }).role;
+
   async function signOut() {
     await authClient.signOut();
     toast.success(t("signedOut"));
@@ -59,6 +61,13 @@ export function AccountMenu() {
         <DropdownMenuItem render={<Link href="/account/orders" />}>{t("orders")}</DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/account/addresses" />}>{t("addresses")}</DropdownMenuItem>
         <DropdownMenuItem render={<Link href="/account/wishlist" />}>{t("wishlist")}</DropdownMenuItem>
+        <DropdownMenuSeparator />
+        {role === "seller" || role === "admin" ? (
+          <DropdownMenuItem render={<Link href="/seller" data-testid="seller-center-link" />}>{t("sellerCenter")}</DropdownMenuItem>
+        ) : (
+          <DropdownMenuItem render={<Link href="/sell" />}>{t("sell")}</DropdownMenuItem>
+        )}
+        {role === "admin" ? <DropdownMenuItem render={<Link href="/admin/seller-applications" />}>{t("admin")}</DropdownMenuItem> : null}
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={signOut}>{t("signOut")}</DropdownMenuItem>
       </DropdownMenuContent>

@@ -12,6 +12,10 @@ export const QUEUES = {
   maintenance: "maintenance",
   /** Mock payment gateway: delivers signed webhooks to the API. */
   payments: "payments",
+  /** Seller uploads: thumbnails and file clean-up. */
+  media: "media",
+  /** Seller CSV imports. */
+  imports: "imports",
 } as const;
 export type QueueName = (typeof QUEUES)[keyof typeof QUEUES];
 
@@ -32,6 +36,16 @@ export const MockWebhookJob = T.Object({
 });
 export type MockWebhookJob = Static<typeof MockWebhookJob>;
 
+/** Read an uploaded image's size and write its WebP thumbnail. */
+export const MediaProcessJob = T.Object({ mediaAssetId: T.String({ minLength: 1 }) });
+export type MediaProcessJob = Static<typeof MediaProcessJob>;
+/** Remove files that no longer belong to anything. */
+export const MediaDeleteJob = T.Object({ keys: T.Array(T.String({ minLength: 1 }), { minItems: 1 }) });
+export type MediaDeleteJob = Static<typeof MediaDeleteJob>;
+/** Run a seller's CSV import (the API does the work; the worker calls it). */
+export const CatalogImportJob = T.Object({ importId: T.String({ minLength: 1 }) });
+export type CatalogImportJob = Static<typeof CatalogImportJob>;
+
 /**
  * Outbox routing: an `outbox_events.type` maps to the queue and job that handle it.
  * Producers write the event in the same DB transaction as their data; the
@@ -40,6 +54,9 @@ export type MockWebhookJob = Static<typeof MockWebhookJob>;
 export const OUTBOX_ROUTES = {
   "email.send": { queue: QUEUES.email, job: "send", schema: EmailJob },
   "payment.mock_webhook": { queue: QUEUES.payments, job: "deliver", schema: MockWebhookJob },
+  "media.process": { queue: QUEUES.media, job: "process", schema: MediaProcessJob },
+  "media.delete": { queue: QUEUES.media, job: "delete", schema: MediaDeleteJob },
+  "catalog.import": { queue: QUEUES.imports, job: "run", schema: CatalogImportJob },
 } as const satisfies Record<string, { queue: QueueName; job: string; schema: TSchema }>;
 export type OutboxEventType = keyof typeof OUTBOX_ROUTES;
 export type OutboxPayload<E extends OutboxEventType> = Static<(typeof OUTBOX_ROUTES)[E]["schema"]>;

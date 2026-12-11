@@ -49,6 +49,16 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
   - เพิ่มงานใหม่ทำ 3 ขั้น: เพิ่ม route ใน `OUTBOX_ROUTES` (`packages/queue`) → เขียน worker ใน `apps/worker/src/jobs/` → start ใน `apps/worker/src/index.ts`
 - การสร้าง order ใช้ header `Idempotency-Key` ร่วมกับตาราง `idempotency_keys` ผ่าน `idempotent()` (ADR-028) · webhook กันซ้ำด้วย `payment_events.provider_event_id`
 
+- **ปรับสต็อกโดยผู้ขาย/นำเข้า:** ผ่าน `stock.adjust` เท่านั้น (set/add, ห้ามต่ำกว่า reserved, movement `adjust`/`import`) (ADR-035)
+
+## ผู้ขาย (Phase 5A)
+- ทุก route `/api/seller/*` ใช้ `{ permission: "store:manage" }` แล้ว `sellerContext(userId, write)` หาร้านจาก `store_members` · ไม่มีร้าน → 403 `no_store`, ร้าน `suspended` + เขียน → 403 `store_suspended`
+- ทุก query กรอง `store_id` ของ context ของร้านอื่นตอบ 404 เหมือนไม่มี (ไม่บอกว่ามีอยู่)
+- error ทางธุรกิจโยน `DomainError(code, status)` แล้ว route ห่อด้วย `guarded()` → `{ error: code }` (`apps/api/src/lib/errors.ts`) · web แปลง code เป็นข้อความด้วย `errorKey()` + `Seller.errors.*`
+- แก้ชื่อ/แบรนด์/หมวด/SKU แล้วเรียก `refreshSearchText()` · ราคา, เผยแพร่/ซ่อน/เก็บ, สต็อก, ข้อมูลร้าน → `audit()`
+- ไฟล์จากผู้ขาย: presign → PUT → ส่ง key ให้ API ตรวจ prefix + stat จริงก่อนบันทึก (ADR-033) · งานยาวที่เป็น business logic: worker เรียก internal endpoint ที่เซ็น HMAC (ADR-034)
+- หน้า Seller Center/admin ใน Next: `requireMe()` แล้ว `sellerGet()` (403 → `<NoAccess/>`, 404 → `notFound()`) ไม่ใช้ `forbidden()` เพราะยัง experimental
+
 ## State machines (ไฟล์เดียว + unit test)
 - Order: `pending_payment → paid → processing → completed` · `pending_payment|paid → cancelled`
 - Payment: `pending → succeeded | failed` · `succeeded → refunded`

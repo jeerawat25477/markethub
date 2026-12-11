@@ -15,6 +15,11 @@ export function SiteFooter() {
           <p>
             {brand.company.email} · {brand.company.phone}
           </p>
+          <p className="mt-2">
+            <Link href="/sell" className="font-semibold text-header-foreground hover:underline focus-visible:outline-2 focus-visible:outline-cta" data-testid="footer-sell">
+              {t("sell")}
+            </Link>
+          </p>
           <p className="mt-2">{t("rights", { year: new Date().getUTCFullYear(), company: brand.name })}</p>
         </div>
         <nav aria-label={t("helpLinks")}>

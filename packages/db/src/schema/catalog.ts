@@ -30,6 +30,11 @@ export const stores = pgTable(
     status: text("status", { enum: STORE_STATUSES }).notNull().default("active"),
     // Seller onboarding (Phase 5) links stores to users; seed stores have no owner.
     ownerUserId: text("owner_user_id").references(() => user.id, { onDelete: "set null" }),
+    logoMediaId: uuid("logo_media_id").references((): AnyPgColumn => mediaAssets.id, { onDelete: "set null" }),
+    shippingPolicy: text("shipping_policy"),
+    returnPolicy: text("return_policy"),
+    contactEmail: text("contact_email"),
+    contactPhone: text("contact_phone"),
     ...timestamps,
   },
   (t) => [check("stores_status_chk", sql`${t.status} in ('active', 'suspended')`)],

@@ -2,7 +2,7 @@
  * Stock changes for orders (systemPatterns.md § สต็อก). Every function runs inside the
  * caller's transaction, changes `inventory` with conditional updates only (so stock can
  * never go negative, whatever the timing) and writes an `inventory_movements` row for
- * each change. Used by the API (orders, payment webhooks) and the worker (expiry).
+ * each change. Used by the API (orders, payment webhooks, seller stock) and the worker (expiry).
  */
 import { type SQL, sql } from "drizzle-orm";
 
@@ -95,3 +95,35 @@ export async function commitSale(ex: Exec, orderId: string): Promise<boolean> {
 }
 
 class Shortfall extends Error {}
+
+export type StockAdjustment = { set: number } | { add: number };
+export type AdjustResult = { ok: true; onHand: number; delta: number } | { ok: false; reason: "not_found" | "below_reserved" | "negative" };
+
+/**
+ * A seller (or an import) changes the units on hand: `set` to a count, or `add` a
+ * positive/negative amount. Refuses to drop below what unpaid orders already hold.
+ * A change of zero writes nothing.
+ */
+export async function adjust(
+  ex: Exec,
+  variantId: string,
+  change: StockAdjustment,
+  reason: "adjust" | "import",
+  note: string | null = null,
+): Promise<AdjustResult> {
+  const [row] = await rows<{ onHand: number; reserved: number }>(
+    ex,
+    sql`select on_hand as "onHand", reserved from inventory where variant_id = ${variantId} for update`,
+  );
+  if (!row) return { ok: false, reason: "not_found" };
+  const next = "set" in change ? change.set : row.onHand + change.add;
+  if (next < 0) return { ok: false, reason: "negative" };
+  if (next < row.reserved) return { ok: false, reason: "below_reserved" };
+  const delta = next - row.onHand;
+  if (delta === 0) return { ok: true, onHand: next, delta: 0 };
+  await ex.execute(sql`update inventory set on_hand = ${next}, updated_at = now() where variant_id = ${variantId}`);
+  await ex.execute(
+    sql`insert into inventory_movements (variant_id, delta_on_hand, reason, note) values (${variantId}, ${delta}, ${reason}, ${note})`,
+  );
+  return { ok: true, onHand: next, delta };
+}

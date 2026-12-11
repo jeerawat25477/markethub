@@ -41,7 +41,7 @@ The browser only talks to `http://localhost:3000`: Next rewrites `/api/*` to Ely
 
 ```bash
 bun install
-cp .env.example .env     # then set BETTER_AUTH_SECRET and MOCK_PAYMENT_SECRET (openssl rand -base64 32)
+cp .env.example .env     # then set BETTER_AUTH_SECRET, MOCK_PAYMENT_SECRET and INTERNAL_JOB_SECRET (openssl rand -base64 32)
 bun run infra:up         # Postgres 18, Redis 8, RustFS, Mailpit + creates the bucket
 bun run db:migrate
 bun run db:seed          # sample catalog (63 products, generated SVG images) + Thai address areas; safe to re-run
@@ -66,6 +66,16 @@ Or one at a time: `bun run dev:web`, `bun run dev:api`, `bun run dev:worker`.
 **Cart:** guests get an httpOnly `mh.cart` cookie (30 days); signing in merges that cart into the member's cart. The worker's `maintenance` queue deletes expired guest carts daily at 03:00 UTC.
 
 **Checkout and mock payment:** checkout needs a signed-in user with a saved address. "Place order" reserves stock for 15 minutes and opens the simulated payment page (`/pay/mock/…`, marked as simulated; no money moves). Choosing "succeeded" or "failed" goes API → outbox → worker (`payments` queue), which posts a webhook signed with `MOCK_PAYMENT_SECRET` back to `/api/payments/webhook/mock`, so the worker must be running. The `maintenance` queue releases expired reservations every minute and cancels orders left unpaid for an hour past their deadline. Env: `PAYMENT_PROVIDER=mock` (the only provider so far) and `MOCK_PAYMENT_SECRET` (at least 32 characters); in Docker the worker reaches the API through `API_INTERNAL_URL`.
+
+**Selling (Seller Center):** a verified user applies at `/sell`; an admin approves at `/admin/seller-applications`, which creates the store and makes the user a `seller`. Make the first admin with:
+
+```bash
+bun run user:role you@example.com admin   # customer | seller | admin, written to audit_logs
+```
+
+Sellers manage their store, products, variants, prices and stock at `/seller`. Products start as drafts and go on sale when the seller publishes them (needs a variant on sale and a picture). Pictures upload straight to storage with a presigned PUT; the worker's `media` queue (sharp) writes a 400px WebP thumbnail, so run the worker.
+
+**CSV import** (`/seller/imports`, template download on the page): UTF-8, one row per variant, at most 1,000 rows, columns `handle,title,category,brand,description,sku,color,size,price,compare_at,stock`. Rows with the same `handle` form one product (an existing handle of yours updates it); `category` is a sub-category slug such as `men-clothing`; prices are in baht (`199.50`); `stock` sets the stock count. Bad cells are reported per row with an `errors.csv` download; good rows are still saved, new products as drafts. The worker's `imports` queue asks the API to run the import through `/api/internal/jobs/catalog-import`, signed with `INTERNAL_JOB_SECRET` (at least 32 characters, same value for api and worker).
 
 Send a test email through the whole chain (API → outbox → BullMQ → worker → Mailpit):
 

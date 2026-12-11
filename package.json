@@ -23,6 +23,7 @@
     "infra:up": "docker compose up -d --wait postgres redis storage mailpit && bun run storage:init",
     "infra:down": "docker compose down",
     "storage:init": "bun --env-file=.env scripts/init-storage.ts",
+    "user:role": "bun --env-file=.env scripts/user-role.ts",
     "db:seed:geo": "bun run --filter @repo/db db:seed:geo"
   },
   "devDependencies": {

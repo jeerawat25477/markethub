@@ -5,6 +5,7 @@ import postgres from "postgres";
  * Removes the accounts E2E created (…@example.test). Their orders go first (orders keep
  * users from being deleted); sessions, addresses and carts cascade. Stock still held for
  * unpaid orders is released first, with a movement, so the inventory history still adds up.
+ * Stores opened by test sellers go with their products (files stay in the dev bucket).
  */
 export default async function globalTeardown() {
   if (!process.env.DATABASE_URL) {
@@ -34,6 +35,11 @@ export default async function globalTeardown() {
       await tx`delete from refunds where payment_id in (${payments})`;
       await tx`delete from payments where order_id in (${orders})`;
       await tx`delete from orders where user_id in (${users})`;
+      // Stores opened by test sellers: products block store deletion, and their pictures block media rows
+      const stores = tx`select store_id from store_members where user_id in (${users})`;
+      await tx`delete from products where store_id in (${stores})`;
+      await tx`delete from media_assets where store_id in (${stores})`;
+      await tx`delete from stores where id in (${stores})`;
       return tx`delete from "user" where email like 'e2e-%@example.test'`;
     });
     console.log(`[e2e] removed ${removed.count} test users`);

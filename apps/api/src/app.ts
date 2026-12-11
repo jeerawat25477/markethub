@@ -10,6 +10,9 @@ import { wishlistRoutes } from "./modules/wishlist/routes";
 import { checkoutRoutes } from "./modules/checkout/routes";
 import { orderRoutes } from "./modules/orders/routes";
 import { paymentRoutes } from "./modules/payments/routes";
+import { adminApplicationRoutes, applicationRoutes } from "./modules/sellers/routes";
+import { sellerRoutes } from "./modules/seller/routes";
+import { internalRoutes } from "./modules/internal/routes";
 
 // Every route lives under /api: in the browser the API shares the site's origin
 // (Next rewrites /api/* here), so cookies need no CORS.
@@ -22,6 +25,10 @@ export const app = new Elysia()
   .use(wishlistRoutes)
   .use(checkoutRoutes)
   .use(orderRoutes)
-  .use(paymentRoutes);
+  .use(paymentRoutes)
+  .use(applicationRoutes)
+  .use(adminApplicationRoutes)
+  .use(sellerRoutes)
+  .use(internalRoutes);
 
 export type App = typeof app;
