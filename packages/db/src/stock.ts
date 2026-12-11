@@ -127,3 +127,24 @@ export async function adjust(
   );
   return { ok: true, onHand: next, delta };
 }
+
+/**
+ * Units come back on hand: a paid store part was cancelled, or returned goods the seller
+ * accepted back into stock. One movement per line, tied to the order.
+ */
+export async function restock(ex: Exec, orderId: string, lines: StockLine[], reason: "cancel" | "return", note: string | null = null): Promise<number> {
+  let units = 0;
+  for (const l of sorted(lines)) {
+    if (l.quantity <= 0) continue;
+    const updated = await rows(
+      ex,
+      sql`update inventory set on_hand = on_hand + ${l.quantity}, updated_at = now() where variant_id = ${l.variantId} returning variant_id`,
+    );
+    if (!updated.length) continue; // the variant is gone; nothing to put back
+    await ex.execute(
+      sql`insert into inventory_movements (variant_id, delta_on_hand, reason, order_id, note) values (${l.variantId}, ${l.quantity}, ${reason}, ${orderId}, ${note})`,
+    );
+    units += l.quantity;
+  }
+  return units;
+}

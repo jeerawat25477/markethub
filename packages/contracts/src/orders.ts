@@ -3,6 +3,7 @@ import { GeoArea } from "./account";
 import { OptionDto } from "./cart";
 import { ImageDto, LocalizedText, MoneyDto } from "./catalog";
 import { ShippingCode, Totals } from "./checkout";
+import { Cancellation, ReturnDto } from "./returns";
 import { ShipmentDto } from "./shipping";
 
 export const OrderStatus = T.Union([
@@ -13,9 +14,21 @@ export const OrderStatus = T.Union([
   T.Literal("cancelled"),
 ]);
 export type OrderStatus = Static<typeof OrderStatus>;
-export const PaymentStatus = T.Union([T.Literal("pending"), T.Literal("succeeded"), T.Literal("failed"), T.Literal("refunded")]);
+export const PaymentStatus = T.Union([
+  T.Literal("pending"),
+  T.Literal("succeeded"),
+  T.Literal("failed"),
+  T.Literal("partially_refunded"),
+  T.Literal("refunded"),
+]);
 export type PaymentStatus = Static<typeof PaymentStatus>;
-export const FulfillmentStatus = T.Union([T.Literal("unfulfilled"), T.Literal("packed"), T.Literal("shipped"), T.Literal("delivered")]);
+export const FulfillmentStatus = T.Union([
+  T.Literal("unfulfilled"),
+  T.Literal("packed"),
+  T.Literal("shipped"),
+  T.Literal("delivered"),
+  T.Literal("cancelled"),
+]);
 export type FulfillmentStatus = Static<typeof FulfillmentStatus>;
 
 /** Why an order was cancelled; the web maps these to messages. */
@@ -23,6 +36,7 @@ export const CancelReason = T.Union([
   T.Literal("payment_failed"),
   T.Literal("payment_timeout"),
   T.Literal("out_of_stock_after_payment"),
+  T.Literal("cancelled_after_payment"),
   T.Null(),
 ]);
 
@@ -37,6 +51,7 @@ export const OrderAddress = T.Object({
 export type OrderAddress = Static<typeof OrderAddress>;
 
 export const OrderItemDto = T.Object({
+  id: T.String(),
   productSlug: T.String(),
   title: T.String(),
   sku: T.String(),
@@ -61,6 +76,18 @@ export const SellerOrderDto = T.Object({
   /** The buyer may confirm receipt now (shipped, not yet delivered). */
   canConfirmReceipt: T.Boolean(),
   totals: Totals,
+  /** The buyer may cancel this store part now (paid, not packed yet). */
+  canCancel: T.Boolean(),
+  cancellation: T.Union([Cancellation, T.Null()]),
+  /** Last moment to ask for a return (delivery + 7 days); null before delivery. */
+  returnWindowEndsAt: T.Union([T.String(), T.Null()]),
+  /** A return can be asked for now (inside the window, nothing open, something left to return). */
+  canReturn: T.Boolean(),
+  returns: T.Array(ReturnDto),
+  /** Money given back for this store part so far. */
+  refunded: MoneyDto,
+  /** Units of each line that may still be returned, and the buyer's review of it (by order item id). */
+  lines: T.Record(T.String(), T.Object({ returnable: T.Integer(), reviewId: T.Union([T.String(), T.Null()]), canReview: T.Boolean() })),
 });
 
 export const PaymentDto = T.Object({

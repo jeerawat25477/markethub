@@ -45,6 +45,8 @@ export const PaymentEnv = T.Object({
   PAYMENT_PROVIDER: T.Union([T.Literal("mock")], { default: "mock" }),
   /** Shared secret the mock gateway signs its webhooks with. */
   MOCK_PAYMENT_SECRET: T.String({ minLength: 32 }),
+  /** Platform fee on a store's items after discounts, in basis points (500 = 5%, ADR-040). Fixed per order when placed. */
+  COMMISSION_RATE_BPS: T.Integer({ minimum: 0, maximum: 5000, default: 500 }),
 });
 
 /** Shared secret for worker → API job calls (CSV imports run in the API, ADR-034). */

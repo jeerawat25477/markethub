@@ -13,3 +13,5 @@ export * from "./csv";
 export * from "./coupons";
 export * from "./shipping";
 export * from "./seller-orders";
+export * from "./returns";
+export * from "./reviews";

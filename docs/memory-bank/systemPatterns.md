@@ -35,6 +35,7 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - การปัดเศษ: เกลี่ยด้วย `allocate()` ตามสัดส่วน ปัดแบบ half-up และยกเศษที่เหลือให้รายการสุดท้าย เพื่อให้ผลรวมตรงทุกสตางค์
 - คูปองเกลี่ยลงรายการตาม `lineTotal` (`order_items.coupon_amount`) แล้ว VAT เกลี่ยตาม `lineTotal − คูปอง` + ค่าส่ง · `seller_orders.discount_amount` = flash deal + คูปอง
 - Order เก็บ snapshot ของชื่อ/SKU/ราคา/ส่วนลด/ภาษี/ที่อยู่ ณ ตอนซื้อ
+- ค่าธรรมเนียม `commission()` จากยอดสินค้าหลังส่วนลด+คูปอง snapshot ใน `seller_orders` · ยอดคืน `returnLineAmount()` (ชิ้นสุดท้ายรับเศษ) · ค่าธรรมเนียมคืน `commissionReversal()` ตามสัดส่วนไม่เกินที่เหลือ (ADR-040)
 
 ## สต็อกและความสอดคล้องของข้อมูล
 - `inventory` แยก `on_hand`, `reserved` และ available = on_hand − reserved
@@ -66,10 +67,17 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - **แจ้งเตือน:** `notifyNewOrder` / `lowStockCheck` (`modules/notifications/notify.ts`) เรียกใน transaction เดียวกับการเปลี่ยนข้อมูล · ที่ไหนลดสต็อกที่ขายได้ ให้เรียก `lowStockCheck` ด้วย (ADR-039)
 - **หน้าเว็บ:** ช่องคูปองใช้ `<CouponBox>` ตัวเดียวทั้งตะกร้าและ checkout (`attemptOf()` อ่าน `reason` จาก 422) · ใบแพ็กพิมพ์ได้ด้วย `print:hidden` บน header/footer/nav
 
+## หลังการขาย + Ledger (Phase 6)
+- **คืนเงิน:** ทุกทางผ่าน `refundSellerOrder()` (`modules/refunds`) ที่ lock payment, ตรวจยอดรวมไม่เกิน, เรียก provider, เขียน `refunds`, ปรับ payment และ ledger ในคราวเดียว
+- **Ledger:** เขียนผ่าน `ledger.recordSale/recordRefund/release` จาก `@repo/db` เท่านั้น ห้าม update/delete (ADR-041)
+- **ยกเลิก/คืนของ:** `cancelSellerOrder()` และ `modules/returns/actions.ts` · คืนสต็อกผ่าน `stock.restock` (movement `cancel`/`return`) · สถานะออเดอร์ตามร้านผ่าน `refreshOrderStatus()` (ADR-042, ADR-043)
+- **sold_count:** `changeSoldCount()` (+ตอนชำระ, −ตอนยกเลิก/คืน) · **rating:** คำนวณใหม่จาก `reviews` ทุกครั้งที่เขียน (ADR-044)
+
 ## State machines (ไฟล์เดียว + unit test)
-- Order: `pending_payment → paid → processing → completed` · `pending_payment|paid → cancelled`
-- Payment: `pending → succeeded | failed` · `succeeded → refunded`
-- Fulfillment (ต่อ seller_order): `unfulfilled → packed → shipped → delivered`
+- Order: `pending_payment → paid → processing → completed` · `pending_payment|paid|processing → cancelled`
+- Payment: `pending → succeeded | failed` · `succeeded → partially_refunded → refunded` · `succeeded → refunded`
+- Fulfillment (ต่อ seller_order): `unfulfilled → packed → shipped → delivered` · `unfulfilled|packed → cancelled`
+- Return: `requested → approved|rejected|cancelled` · `approved → shipped_back|cancelled` · `shipped_back → received → refunded`
 - Refund: `requested → approved → succeeded` · `requested → rejected`
 
 ## API

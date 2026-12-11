@@ -64,3 +64,15 @@ export async function release(ex: Exec, orderId: string): Promise<number> {
   }
   return freed.length;
 }
+
+/** A paid store part was cancelled: its coupon use (held or kept) is given back. */
+export async function releaseSellerOrder(ex: Exec, sellerOrderId: string): Promise<boolean> {
+  const [freed] = await rows<{ couponId: string }>(
+    ex,
+    sql`update coupon_redemptions set status = 'released', updated_at = now()
+        where seller_order_id = ${sellerOrderId} and status in ('reserved', 'redeemed') returning coupon_id as "couponId"`,
+  );
+  if (!freed) return false;
+  await ex.execute(sql`update coupons set used_count = used_count - 1, updated_at = now() where id = ${freed.couponId} and used_count > 0`);
+  return true;
+}

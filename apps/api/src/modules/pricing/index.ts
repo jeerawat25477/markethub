@@ -203,3 +203,46 @@ export function quoteOrder<L extends QuoteLine>(groups: QuoteGroup<L>[]) {
     total: sum("total"),
   };
 }
+
+// ---------- After the sale (Phase 6, ADR-040) ----------
+
+/** Half-up of amount × num / den, in integers. */
+const ratio = (amount: number, num: number, den: number) => (den <= 0 ? 0 : Math.floor((2 * amount * num + den) / (2 * den)));
+
+/** The platform fee on a store's items after item discounts and the coupon (shipping is not charged). */
+export const commission = (itemsAfterDiscounts: number, bps: number) => ratio(itemsAfterDiscounts, bps, 10_000);
+
+/** What a line was paid: its total after item discounts, less its share of the coupon. */
+export const linePaid = (line: { lineTotalAmount: number; couponAmount: number }) => line.lineTotalAmount - line.couponAmount;
+
+/**
+ * Money back for returning some units of a line. Each unit is worth paid/quantity (half-up);
+ * the last units returned get whatever is left, so returning the whole line, in one go or
+ * bit by bit, gives back exactly what was paid.
+ */
+export function returnLineAmount(
+  line: { lineTotalAmount: number; couponAmount: number; quantity: number },
+  returning: number,
+  already: { quantity: number; amount: number } = { quantity: 0, amount: 0 },
+): number {
+  if (returning <= 0) return 0;
+  const paid = linePaid(line);
+  if (already.quantity + returning >= line.quantity) return paid - already.amount;
+  return Math.min(ratio(paid, returning, line.quantity), paid - already.amount);
+}
+
+/**
+ * The fee given back with a refund of item money: the same share of the fee as the share
+ * of the store's items refunded, never more than is left; refunding all the items gives
+ * back the rest of the fee.
+ */
+export function commissionReversal(
+  order: { commissionAmount: number; itemsAfterDiscounts: number },
+  refundedItems: number,
+  already: { items: number; commission: number } = { items: 0, commission: 0 },
+): number {
+  const left = order.commissionAmount - already.commission;
+  if (left <= 0 || refundedItems <= 0) return 0;
+  if (already.items + refundedItems >= order.itemsAfterDiscounts) return left;
+  return Math.min(ratio(order.commissionAmount, refundedItems, order.itemsAfterDiscounts), left);
+}

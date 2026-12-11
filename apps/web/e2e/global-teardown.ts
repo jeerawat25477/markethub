@@ -7,6 +7,7 @@ import postgres from "postgres";
  * unpaid orders is released first, with a movement, so the inventory history still adds up.
  * Coupon uses of those orders are given back. Stores opened by test sellers go with their
  * products and coupons (files stay in the dev bucket); notifications go with the users.
+ * Returns, refunds, reviews and ledger rows cascade with their orders and stores.
  */
 export default async function globalTeardown() {
   if (!process.env.DATABASE_URL) {

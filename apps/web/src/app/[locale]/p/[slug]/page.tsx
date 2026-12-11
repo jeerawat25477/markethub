@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
 import { Suspense } from "react";
-import type { ProductCard as ProductCardDto, ProductDetail } from "@repo/contracts";
+import type { ProductCard as ProductCardDto, ProductDetail, ReviewList } from "@repo/contracts";
 import { ProductRail } from "@/components/catalog/product-rail";
 import { ProductView } from "@/components/product/product-view";
+import { ProductReviews } from "@/components/reviews/product-reviews";
 import { Breadcrumb, BreadcrumbItem, BreadcrumbLink, BreadcrumbList, BreadcrumbSeparator } from "@/components/ui/breadcrumb";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Link } from "@/i18n/navigation";
@@ -57,6 +58,12 @@ async function Related({ slug }: { slug: string }) {
   const t = await getTranslations("Product");
   const items = await apiGet<ProductCardDto[]>(`/api/catalog/products/${encodeURIComponent(slug)}/related`, { revalidate: 300 }).catch(() => []);
   return <ProductRail id="related" title={t("related")} note="" products={items} />;
+}
+
+async function Reviews({ slug }: { slug: string }) {
+  const list = await apiGet<ReviewList>(`/api/catalog/products/${encodeURIComponent(slug)}/reviews`).catch(() => null);
+  if (!list) return null;
+  return <ProductReviews slug={slug} initial={list} />;
 }
 
 export default async function ProductPage({ params, searchParams }: PageProps<"/[locale]/p/[slug]">) {
@@ -123,7 +130,9 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
         <h2 id="reviews-title" className="mb-1 text-lg font-bold">
           {t("reviewsTitle")}
         </h2>
-        <p className="text-sm text-muted-foreground">{t("reviewsEmpty")}</p>
+        <Suspense fallback={<Skeleton className="h-40 w-full" />}>
+          <Reviews slug={product.slug} />
+        </Suspense>
       </section>
 
       <Suspense fallback={<Skeleton className="h-72 w-full" />}>

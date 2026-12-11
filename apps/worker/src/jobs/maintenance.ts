@@ -3,7 +3,7 @@ import { sql } from "drizzle-orm";
 import { couponUses, db, stock } from "@repo/db";
 import { createQueue, QUEUES, redisConnection } from "@repo/queue";
 import { env } from "../env";
-import { autoDeliverShipments } from "./imports";
+import { autoDeliverShipments, releaseLedger } from "./imports";
 
 /** Guest carts expire 30 days after their last change; removing them cascades to their lines. */
 export async function deleteExpiredGuestCarts(): Promise<number> {
@@ -65,6 +65,7 @@ const JOBS = {
   "reservations.release": { run: releaseExpiredReservations, pattern: "* * * * *" },
   "orders.expire": { run: expireUnpaidOrders, pattern: "*/15 * * * *" },
   "shipments.auto_deliver": { run: autoDeliverShipments, pattern: "17 * * * *" },
+  "ledger.release": { run: releaseLedger, pattern: "37 * * * *" },
 } as const;
 
 /**

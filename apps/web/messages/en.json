@@ -301,7 +301,9 @@
     "loadError": "Couldn't load this",
     "retry": "Try again",
     "wishlistCard": "Wishlist",
-    "wishlistCardBody": "Products saved for later"
+    "wishlistCardBody": "Products saved for later",
+    "returnsCard": "Returns",
+    "reviewsCard": "My reviews"
   },
   "Help": {
     "title": "Help centre",
@@ -475,18 +477,21 @@
       "unfulfilled": "Waiting for the store",
       "packed": "Packed",
       "shipped": "Shipped",
-      "delivered": "Delivered"
+      "delivered": "Delivered",
+      "cancelled": "Cancelled"
     },
     "payment": {
       "pending": "Pending",
       "succeeded": "Paid",
       "failed": "Failed",
-      "refunded": "Refunded"
+      "refunded": "Refunded",
+      "partially_refunded": "Partly refunded"
     },
     "cancelReason": {
       "payment_failed": "The payment failed",
       "payment_timeout": "Not paid within the time limit",
-      "out_of_stock_after_payment": "Items sold out while the payment was late; we refunded you"
+      "out_of_stock_after_payment": "Items sold out while the payment was late; we refunded you",
+      "cancelled_after_payment": "Every part of this order was cancelled and refunded"
     },
     "thanksTitle": "Thank you for your order",
     "thanksBody": "We have received your payment and emailed you a confirmation.",
@@ -777,7 +782,10 @@
       "invalid_code": "Codes use A–Z, 0–9 and -, 4–20 characters",
       "invalid_value": "Fill in the discount for this kind of coupon",
       "invalid_dates": "The end must be after the start",
-      "below_used": "The limit cannot be below the uses so far"
+      "below_used": "The limit cannot be below the uses so far",
+      "not_refundable": "This cannot be refunded",
+      "refund_too_large": "The refund is more than was paid",
+      "already_replied": "You already replied to this review"
     },
     "navOrders": "Orders",
     "navCoupons": "Coupons",
@@ -787,7 +795,10 @@
     "waiting": {
       "to_pack": "To pack",
       "to_ship": "To ship"
-    }
+    },
+    "navReturns": "Returns",
+    "navReviews": "Reviews",
+    "navFinance": "Finance"
   },
   "Coupon": {
     "label": "{store} discount code",
@@ -830,7 +841,8 @@
       "to_ship": "To ship",
       "shipped": "Shipped",
       "delivered": "Completed",
-      "all": "All"
+      "all": "All",
+      "cancelled": "Cancelled"
     },
     "search": "Search",
     "searchPlaceholder": "Order number",
@@ -841,7 +853,8 @@
       "unfulfilled": "To pack",
       "packed": "To ship",
       "shipped": "Shipped",
-      "delivered": "Received"
+      "delivered": "Received",
+      "cancelled": "Cancelled"
     },
     "pages": "Pages",
     "prev": "Previous",
@@ -870,7 +883,19 @@
     "trackingHint": "e.g. EF123456789TH",
     "cancel": "Cancel",
     "confirmShip": "Save shipment",
-    "print": "Print packing slip"
+    "print": "Print packing slip",
+    "cancelOrder": "Cancel order",
+    "cancelTitle": "Cancel this order?",
+    "cancelBody": "The buyer gets the whole amount back (shipping included) and the units go back in stock. This cannot be undone.",
+    "cancelReason": "Reason (the buyer sees it)",
+    "cancelConfirm": "Cancel order",
+    "keep": "Keep order",
+    "cancelledToast": "Cancelled and refunded",
+    "cancelledBy": "Cancelled by the {by, select, customer {buyer} other {store}} on {date}: {reason}",
+    "money": "Store money",
+    "commission": "Fee {rate}",
+    "commissionRow": "Platform fee",
+    "refundedRow": "Refunded to buyer"
   },
   "SellerCoupons": {
     "title": "Store coupons",
@@ -927,6 +952,181 @@
     "markRead": "Mark read",
     "pages": "Pages",
     "prev": "Previous",
-    "next": "Next"
+    "next": "Next",
+    "orderCancelled": "The buyer cancelled order {number} (refunded)",
+    "returnRequested": "Return requested for order {number}",
+    "returnShippedBack": "The buyer shipped back items of order {number}"
+  },
+  "AfterSales": {
+    "cancel": "Cancel items from this store",
+    "cancelHint": "The store has not packed yet: cancel now for an immediate refund",
+    "cancelTitle": "Cancel the items from {store}?",
+    "cancelBody": "You get {amount} back (shipping included). This cannot be undone.",
+    "reason": "Reason",
+    "reasonPlaceholder": "e.g. ordered the wrong size",
+    "keep": "Keep",
+    "confirmCancel": "Cancel items",
+    "cancelled": "Cancelled and refunded",
+    "cancelledBy": "Cancelled by {by, select, customer {you} other {the store}} on {date}: {reason}",
+    "refunded": "Refunded {amount}",
+    "failed": "Something went wrong, please try again",
+    "errors": {
+      "wrong_state": "This is no longer possible. Refresh and try again.",
+      "return_window_closed": "The return window has closed",
+      "return_open": "A return is already in progress",
+      "too_many": "More than can be returned",
+      "already_reviewed": "You already reviewed this item",
+      "not_delivered": "You can review once the item arrives"
+    },
+    "returnCta": "Return items",
+    "returnUntil": "Returns accepted until {date}",
+    "returnTitle": "Return items",
+    "returnBody": "Pick the items and quantities. The store reviews it first, then you ship them back with a tracking number (shipping is not refunded).",
+    "quantity": "Quantity",
+    "returnable": "{count} returnable",
+    "returnReason": "Why",
+    "note": "More details (optional)",
+    "send": "Send request",
+    "pickOne": "Pick at least one item",
+    "requested": "Return requested; the store will review it",
+    "returnStatus": {
+      "requested": "Waiting for the store",
+      "approved": "Approved, ship it back",
+      "rejected": "Not accepted",
+      "cancelled": "Withdrawn",
+      "shipped_back": "Shipped back",
+      "received": "Received by the store",
+      "refunded": "Refunded"
+    },
+    "reasons": {
+      "damaged": "Damaged",
+      "wrong_item": "Wrong item",
+      "not_as_described": "Not as described",
+      "changed_mind": "Changed my mind",
+      "other": "Other"
+    },
+    "returnOf": "Return asked on {date}",
+    "refundAmount": "Refund {amount}",
+    "rejectReason": "The store said: {reason}",
+    "shipBack": "I shipped it back: add tracking",
+    "shipBackHint": "Send the items back to the store and add the tracking number; the store refunds once it arrives",
+    "carrier": "Carrier",
+    "tracking": "Tracking number",
+    "save": "Save",
+    "shippedBack": "Return shipment saved",
+    "withdraw": "Withdraw request",
+    "withdrawn": "Return request withdrawn",
+    "trackingLabel": "Sent back with {carrier}, {tracking}",
+    "review": "Write a review",
+    "editReview": "Edit review",
+    "reviewTitle": "Review {title}",
+    "rating": "Rating",
+    "stars": "{count} stars",
+    "reviewBody": "Your review",
+    "reviewPlaceholder": "How is it?",
+    "reviewSaved": "Thanks for your review",
+    "myReturns": "My returns",
+    "myReturnsEmpty": "No returns yet",
+    "myReviews": "My reviews",
+    "toReview": "To review",
+    "reviewed": "Reviewed",
+    "nothingToReview": "Nothing received yet",
+    "storeReply": "Reply from the store",
+    "orderLink": "Order {number} · {store}",
+    "deliveredOn": "Received on {date}"
+  },
+  "Reviews": {
+    "title": "Customer reviews",
+    "count": "{count, plural, one {# review} other {# reviews}}",
+    "none": "No reviews yet. Only buyers who received the item can review it.",
+    "outOf": "{avg} out of 5",
+    "starRow": "{star} star",
+    "all": "All",
+    "filter": "Filter by stars",
+    "verified": "Verified purchase",
+    "edited": "Edited",
+    "storeReply": "Reply from the store",
+    "more": "More reviews",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {count}"
+  },
+  "SellerReturns": {
+    "title": "Returns",
+    "tabs": "Return status",
+    "tab": {
+      "requested": "To review",
+      "approved": "Awaiting parcel",
+      "shipped_back": "Shipped back",
+      "closed": "Closed",
+      "all": "All"
+    },
+    "empty": "No returns here",
+    "order": "Order {number}",
+    "buyer": "Buyer: {name}",
+    "approve": "Approve",
+    "reject": "Reject",
+    "rejectTitle": "Reject this return",
+    "rejectReason": "Reason (the buyer sees it)",
+    "receive": "Parcel received",
+    "receiveTitle": "Confirm you received the parcel?",
+    "receiveBody": "{amount} goes back to the buyer at once. This cannot be undone.",
+    "restock": "Put the units back in stock (good condition)",
+    "confirm": "Confirm",
+    "cancel": "Cancel",
+    "approved": "Approved; the buyer was emailed",
+    "rejected": "Rejected; the buyer was emailed",
+    "refunded": "Refunded",
+    "viewOrder": "View order",
+    "restocked": "{yes, select, true {Back in stock} other {Not restocked}}"
+  },
+  "SellerReviews": {
+    "title": "Reviews",
+    "unanswered": "Unanswered ({count})",
+    "all": "All",
+    "empty": "No reviews yet",
+    "reply": "Reply",
+    "replyHint": "You can reply once; it cannot be edited",
+    "send": "Send reply",
+    "replied": "Reply sent",
+    "yourReply": "Your reply"
+  },
+  "SellerFinance": {
+    "title": "Store money",
+    "noTransfer": "Payouts are not automatic: an admin pays out and records the \"available\" balance.",
+    "pending": "Pending",
+    "pendingHint": "Waiting for the 7-day return window after delivery",
+    "available": "Available",
+    "month": "Month",
+    "show": "Show",
+    "sales": "Sales",
+    "commission": "Fees ({rate}%)",
+    "refunds": "Refunds",
+    "commissionBack": "Fees given back",
+    "net": "Net",
+    "entries": "Ledger entries",
+    "empty": "No entries this month",
+    "date": "Date",
+    "type": "Type",
+    "bucket": "Balance",
+    "amount": "Amount",
+    "order": "Order",
+    "csv": "Download CSV report",
+    "types": {
+      "sale": "Sale",
+      "commission": "Fee",
+      "refund": "Refund",
+      "commission_reversal": "Fee back",
+      "release": "Released",
+      "payout": "Payout",
+      "adjustment": "Adjustment"
+    },
+    "buckets": {
+      "pending": "Pending",
+      "available": "Available"
+    },
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {count}"
   }
 }

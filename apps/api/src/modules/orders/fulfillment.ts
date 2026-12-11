@@ -14,10 +14,16 @@ import { env } from "../../env";
 import { rows, type Tx } from "../cart/queries";
 import { assertTransition, canTransition } from "./state";
 
-type Locked = { id: string; orderId: string; storeId: string; status: "unfulfilled" | "packed" | "shipped" | "delivered"; orderStatus: string };
+export type Locked = {
+  id: string;
+  orderId: string;
+  storeId: string;
+  status: "unfulfilled" | "packed" | "shipped" | "delivered" | "cancelled";
+  orderStatus: "paid" | "processing" | "completed" | "cancelled";
+};
 
 /** Locks the seller order (and reads its order) or throws 404. `storeId` limits it to one store. */
-async function lock(tx: Tx, sellerOrderId: string, scope: { storeId?: string; userId?: string; orderId?: string }): Promise<Locked> {
+export async function lock(tx: Tx, sellerOrderId: string, scope: { storeId?: string; userId?: string; orderId?: string }): Promise<Locked> {
   const [so] = await rows<Locked>(
     sql`select so.id, so.order_id as "orderId", so.store_id as "storeId", so.fulfillment_status as status, o.status as "orderStatus"
         from seller_orders so join orders o on o.id = so.order_id
@@ -25,7 +31,8 @@ async function lock(tx: Tx, sellerOrderId: string, scope: { storeId?: string; us
           ${scope.storeId ? sql`and so.store_id = ${scope.storeId}` : sql``}
           ${scope.userId ? sql`and o.user_id = ${scope.userId}` : sql``}
           ${scope.orderId ? sql`and o.id = ${scope.orderId}` : sql``}
-          and o.status in ('paid', 'processing', 'completed')
+          -- A cancelled order is found only through a part cancelled after payment (so a repeat answers 409, not 404)
+          and (o.status in ('paid', 'processing', 'completed') or (o.status = 'cancelled' and so.fulfillment_status = 'cancelled'))
         for update of so, o`,
     tx,
   );
@@ -75,13 +82,28 @@ async function deliver(tx: Tx, so: Locked, by: "customer" | "auto", actor: Actor
   await tx.execute(sql`update shipments set status = 'delivered', delivered_at = now(), delivered_by = ${by}, updated_at = now() where seller_order_id = ${so.id}`);
   await tx.execute(sql`update seller_orders set fulfillment_status = 'delivered', delivered_at = now(), updated_at = now() where id = ${so.id}`);
   await audit(tx, actor, "fulfillment.deliver", "seller_order", so.id, { by });
-  const [left] = await rows<{ n: number }>(
-    sql`select count(*)::int as n from seller_orders where order_id = ${so.orderId} and fulfillment_status <> 'delivered'`,
+  await refreshOrderStatus(tx, so.orderId, so.orderStatus);
+}
+
+/**
+ * The order follows its store parts: cancelled when every part was cancelled, completed
+ * when every part that was not cancelled has been delivered.
+ */
+export async function refreshOrderStatus(tx: Tx, orderId: string, current: Locked["orderStatus"]) {
+  const [c] = await rows<{ total: number; cancelled: number; delivered: number }>(
+    sql`select count(*)::int as total,
+               count(*) filter (where fulfillment_status = 'cancelled')::int as cancelled,
+               count(*) filter (where fulfillment_status = 'delivered')::int as delivered
+        from seller_orders where order_id = ${orderId}`,
     tx,
   );
-  if (left!.n === 0 && so.orderStatus === "processing") {
+  if (current === "cancelled") return;
+  if (c!.cancelled === c!.total && current !== "completed") {
+    assertTransition("order", current, "cancelled");
+    await tx.execute(sql`update orders set status = 'cancelled', cancelled_at = now(), cancel_reason = 'cancelled_after_payment', updated_at = now() where id = ${orderId}`);
+  } else if (c!.delivered > 0 && c!.delivered + c!.cancelled === c!.total && current === "processing") {
     assertTransition("order", "processing", "completed");
-    await tx.execute(sql`update orders set status = 'completed', updated_at = now() where id = ${so.orderId}`);
+    await tx.execute(sql`update orders set status = 'completed', updated_at = now() where id = ${orderId}`);
   }
 }
 

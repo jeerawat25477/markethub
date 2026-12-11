@@ -2,32 +2,36 @@
  * Every status change in the shop goes through here (systemPatterns.md § State machines).
  * One table per machine: from → the statuses it may move to.
  */
-import type { FULFILLMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, REFUND_STATUSES } from "@repo/db/schema";
+import type { FULFILLMENT_STATUSES, ORDER_STATUSES, PAYMENT_STATUSES, REFUND_STATUSES, RETURN_STATUSES } from "@repo/db/schema";
 
 type OrderStatus = (typeof ORDER_STATUSES)[number];
 type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
 type FulfillmentStatus = (typeof FULFILLMENT_STATUSES)[number];
 type RefundStatus = (typeof REFUND_STATUSES)[number];
+type ReturnStatus = (typeof RETURN_STATUSES)[number];
 
 export const MACHINES = {
   order: {
     pending_payment: ["paid", "cancelled"],
     paid: ["processing", "cancelled"],
-    processing: ["completed"],
+    // processing → cancelled when every store part was cancelled after the first pack elsewhere
+    processing: ["completed", "cancelled"],
     completed: [],
     cancelled: [],
   } satisfies Record<OrderStatus, OrderStatus[]>,
   payment: {
     pending: ["succeeded", "failed"],
-    succeeded: ["refunded"],
+    succeeded: ["partially_refunded", "refunded"],
     failed: [],
+    partially_refunded: ["refunded"],
     refunded: [],
   } satisfies Record<PaymentStatus, PaymentStatus[]>,
   fulfillment: {
-    unfulfilled: ["packed"],
-    packed: ["shipped"],
+    unfulfilled: ["packed", "cancelled"],
+    packed: ["shipped", "cancelled"],
     shipped: ["delivered"],
     delivered: [],
+    cancelled: [],
   } satisfies Record<FulfillmentStatus, FulfillmentStatus[]>,
   refund: {
     requested: ["approved", "rejected"],
@@ -35,6 +39,15 @@ export const MACHINES = {
     succeeded: [],
     rejected: [],
   } satisfies Record<RefundStatus, RefundStatus[]>,
+  return: {
+    requested: ["approved", "rejected", "cancelled"],
+    approved: ["shipped_back", "cancelled"],
+    shipped_back: ["received"],
+    received: ["refunded"],
+    rejected: [],
+    cancelled: [],
+    refunded: [],
+  } satisfies Record<ReturnStatus, ReturnStatus[]>,
 } as const;
 
 export type Machine = keyof typeof MACHINES;

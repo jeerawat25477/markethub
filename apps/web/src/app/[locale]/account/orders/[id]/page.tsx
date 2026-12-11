@@ -7,6 +7,7 @@ import { OrderRefresher } from "@/components/orders/order-refresher";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
 import { ConfirmReceipt } from "@/components/orders/confirm-receipt";
 import { ShipmentInfo } from "@/components/orders/shipment-info";
+import { CancelPart, ReturnCard, ReturnRequest, ReviewButton } from "@/components/orders/after-sales";
 import { Link } from "@/i18n/navigation";
 import { formatArea } from "@/lib/address";
 import { ApiError, apiGet } from "@/lib/api";
@@ -35,6 +36,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
   const order = await load(id);
   if (!order) notFound();
   const t = await getTranslations("Orders");
+  const ta = await getTranslations("AfterSales");
   const locale = await getLocale();
   const justPlaced = (await searchParams).placed === "1";
   const waiting = justPlaced && order.status === "pending_payment" && order.payment?.status === "pending";
@@ -124,7 +126,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
           </div>
           <ul className="divide-y px-4">
             {s.items.map((i) => (
-              <li key={i.sku} className="flex gap-3 py-3 text-sm" data-testid="order-item">
+              <li key={i.id} className="flex gap-3 py-3 text-sm" data-testid="order-item">
                 <div className="relative size-16 shrink-0 overflow-hidden rounded-md bg-muted">
                   {i.image && <ProductImage src={i.image.url} alt={i.image.alt} fill sizes="64px" className="object-contain" />}
                 </div>
@@ -134,6 +136,16 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
                   </Link>
                   {i.options.length > 0 && <p className="text-muted-foreground">{optionsLabel(i.options, locale)}</p>}
                   <p className="text-xs text-muted-foreground">{t("sku", { sku: i.sku })}</p>
+                  {s.lines[i.id]?.canReview && (
+                    <div className="mt-1">
+                      <ReviewButton orderItemId={i.id} title={i.title} />
+                    </div>
+                  )}
+                  {s.lines[i.id]?.reviewId && (
+                    <Link href="/account/reviews" className="mt-1 inline-block text-xs underline underline-offset-4 hover:no-underline" data-testid="reviewed-link">
+                      {ta("reviewed")}
+                    </Link>
+                  )}
                 </div>
                 <div className="shrink-0 text-right">
                   <p className="font-semibold">{money(i.lineTotal, locale)}</p>
@@ -152,6 +164,38 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
                   {t("couponUsed", { code: s.couponCode, amount: money(s.totals.coupon, locale) })}
                 </p>
               )}
+            </div>
+          )}
+          {s.cancellation && (
+            <p className="border-t px-4 py-3 text-sm text-deal" data-testid="part-cancelled">
+              {ta("cancelledBy", { by: s.cancellation.by, date: formatDateTime(s.cancellation.at, locale), reason: s.cancellation.reason })}
+            </p>
+          )}
+          {s.refunded.amount > 0 && (
+            <p className="border-t px-4 py-2 text-sm" data-testid="part-refunded">
+              {ta("refunded", { amount: money(s.refunded, locale) })}
+            </p>
+          )}
+          {s.canCancel && (
+            <div className="border-t px-4 py-3">
+              <CancelPart orderId={order.id} sellerOrderId={s.id} storeName={s.storeName} amount={s.totals.total.amount} />
+            </div>
+          )}
+          {s.returns.length > 0 && (
+            <div className="space-y-2 border-t px-4 py-3">
+              {s.returns.map((ret) => (
+                <ReturnCard key={ret.id} ret={ret} />
+              ))}
+            </div>
+          )}
+          {s.canReturn && s.returnWindowEndsAt && (
+            <div className="border-t px-4 py-3">
+              <ReturnRequest
+                orderId={order.id}
+                sellerOrderId={s.id}
+                until={s.returnWindowEndsAt}
+                lines={s.items.map((i) => ({ id: i.id, title: i.title, returnable: s.lines[i.id]?.returnable ?? 0 }))}
+              />
             </div>
           )}
           {s.canConfirmReceipt && (

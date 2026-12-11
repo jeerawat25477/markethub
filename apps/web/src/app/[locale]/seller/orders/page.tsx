@@ -83,7 +83,7 @@ export default async function SellerOrdersPage({ searchParams }: PageProps<"/[lo
                     <span className="block text-xs text-muted-foreground">{t("paidAt", { date: formatDateTime(o.paidAt, locale) })}</span>
                   </span>
                   <span className="font-semibold">{money(o.total, locale)}</span>
-                  <StatusPill status={o.fulfillmentStatus === "delivered" ? "completed" : o.fulfillmentStatus === "unfulfilled" ? "pending" : "processing"} label={t(`fulfillment.${o.fulfillmentStatus}`)} />
+                  <StatusPill status={o.fulfillmentStatus === "delivered" ? "completed" : o.fulfillmentStatus === "cancelled" ? "rejected" : o.fulfillmentStatus === "unfulfilled" ? "pending" : "processing"} label={t(`fulfillment.${o.fulfillmentStatus}`)} />
                 </Link>
               </li>
             ))}

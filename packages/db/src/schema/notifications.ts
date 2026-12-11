@@ -2,7 +2,7 @@ import { sql } from "drizzle-orm";
 import { check, index, jsonb, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 
-export const NOTIFICATION_TYPES = ["order.new", "stock.low"] as const;
+export const NOTIFICATION_TYPES = ["order.new", "stock.low", "order.cancelled", "return.requested", "return.shipped_back"] as const;
 
 /** In-app notices (the bell). `data` holds what the message needs; `link` is a site path. */
 export const notifications = pgTable(
@@ -19,7 +19,7 @@ export const notifications = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("notifications_type_chk", sql`${t.type} in ('order.new', 'stock.low')`),
+    check("notifications_type_chk", sql`${t.type} in ('order.new', 'stock.low', 'order.cancelled', 'return.requested', 'return.shipped_back')`),
     index("notifications_user_idx").on(t.userId, t.createdAt),
     index("notifications_unread_idx").on(t.userId).where(sql`${t.readAt} is null`),
   ],

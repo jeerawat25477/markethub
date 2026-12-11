@@ -6,6 +6,7 @@ import { ProductImage } from "@/components/catalog/product-image";
 import { ShipmentInfo } from "@/components/orders/shipment-info";
 import { NoAccess } from "@/components/seller/no-access";
 import { OrderActions, PrintButton } from "@/components/seller/order-actions";
+import { SellerCancel } from "@/components/seller/after-sales";
 import { Panel, StatusPill } from "@/components/seller/ui";
 import { Link } from "@/i18n/navigation";
 import { formatArea } from "@/lib/address";
@@ -46,7 +47,15 @@ export default async function SellerOrderPage({ params }: PageProps<"/[locale]/s
         </div>
         <div className="flex items-center gap-2">
           <StatusPill
-            status={order.fulfillmentStatus === "delivered" ? "completed" : order.fulfillmentStatus === "unfulfilled" ? "pending" : "processing"}
+            status={
+              order.fulfillmentStatus === "delivered"
+                ? "completed"
+                : order.fulfillmentStatus === "cancelled"
+                  ? "rejected"
+                  : order.fulfillmentStatus === "unfulfilled"
+                    ? "pending"
+                    : "processing"
+            }
             label={t(`fulfillment.${order.fulfillmentStatus}`)}
           />
           <PrintButton />
@@ -54,6 +63,16 @@ export default async function SellerOrderPage({ params }: PageProps<"/[locale]/s
       </header>
 
       <OrderActions id={order.id} status={order.fulfillmentStatus} />
+      {order.canCancel && (
+        <div className="print:hidden">
+          <SellerCancel id={order.id} />
+        </div>
+      )}
+      {order.cancellation && (
+        <p className="rounded-lg border border-deal/40 bg-surface p-3 text-sm text-deal" data-testid="seller-order-cancelled">
+          {t("cancelledBy", { by: order.cancellation.by, date: formatDateTime(order.cancellation.at, locale), reason: order.cancellation.reason })}
+        </p>
+      )}
 
       <div className="grid gap-4 md:grid-cols-2">
         <Panel title={t("shipTo")}>
@@ -82,7 +101,7 @@ export default async function SellerOrderPage({ params }: PageProps<"/[locale]/s
       <Panel title={t("items")}>
         <ul className="divide-y" data-testid="packing-list">
           {order.items.map((i) => (
-            <li key={i.sku} className="flex gap-3 py-3 text-sm">
+            <li key={i.id} className="flex gap-3 py-3 text-sm">
               <div className="relative size-14 shrink-0 overflow-hidden rounded-md bg-muted print:hidden">
                 {i.image && <ProductImage src={i.image.url} alt={i.image.alt} fill sizes="56px" className="object-contain" />}
               </div>
@@ -106,6 +125,10 @@ export default async function SellerOrderPage({ params }: PageProps<"/[locale]/s
           {order.couponCode && <Row label={t("coupon", { code: order.couponCode })} value={`−${money(order.totals.coupon, locale)}`} />}
           <Row label={tc("shipping")} value={order.totals.shipping.amount === 0 ? tc("free") : money(order.totals.shipping, locale)} />
           <Row label={tc("total")} value={money(order.totals.total, locale)} strong />
+          <div className="print:hidden">
+            <Row label={t("commissionRow")} value={`−${money(order.commission, locale)}`} />
+            {order.refunded.amount > 0 && <Row label={t("refundedRow")} value={`−${money(order.refunded, locale)}`} />}
+          </div>
         </dl>
       </Panel>
     </div>

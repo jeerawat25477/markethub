@@ -13,8 +13,11 @@ const ITEMS = [
   // Second, so the bell stays in view in the scrolling mobile nav
   { href: "/seller/notifications", key: "navNotifications" },
   { href: "/seller/orders", key: "navOrders" },
+  { href: "/seller/returns", key: "navReturns" },
   { href: "/seller/products", key: "navProducts" },
   { href: "/seller/coupons", key: "navCoupons" },
+  { href: "/seller/reviews", key: "navReviews" },
+  { href: "/seller/finance", key: "navFinance" },
   { href: "/seller/imports", key: "navImports" },
   { href: "/seller/store", key: "navStore" },
 ] as const;

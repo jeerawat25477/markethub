@@ -10,13 +10,15 @@ import type { SellerContext } from "./store";
 const PAGE = 20;
 const money = (amount: number) => ({ amount, currency: "THB" as const });
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
-const PAID = sql`o.status in ('paid', 'processing', 'completed')`;
+// Paid at some point: cancelled-after-payment orders stay in the list (orders refunded before being paid never were)
+const PAID = sql`o.paid_at is not null`;
 
 const TAB = {
   to_pack: sql`so.fulfillment_status = 'unfulfilled'`,
   to_ship: sql`so.fulfillment_status = 'packed'`,
   shipped: sql`so.fulfillment_status = 'shipped'`,
   delivered: sql`so.fulfillment_status = 'delivered'`,
+  cancelled: sql`so.fulfillment_status = 'cancelled'`,
   all: sql`true`,
 } as const;
 
@@ -67,20 +69,23 @@ export async function getOrder(ctx: SellerContext, id: string, urlFor: (key: str
     subtotal: number; discount: number; coupon: number; shipping: number; vat: number; total: number; couponCode: string | null; packedAt: Date | null;
     carrier: NonNullable<SellerOrderDetail["shipment"]>["carrier"] | null; trackingNumber: string | null; shippedAt: Date | null; deliveredAt: Date | null;
     deliveredBy: "customer" | "auto" | null;
+    cancelledAt: Date | null; cancelledBy: "customer" | "seller" | null; cancelReason: string | null; commission: number; refunded: number;
   }>(sql`
     select so.id, o.number as "orderNumber", o.status as "orderStatus", o.paid_at as "paidAt", so.fulfillment_status as "fulfillmentStatus",
       o.shipping_address as address, so.shipping_method as "shippingMethod", so.subtotal_amount as subtotal, so.discount_amount as discount,
       so.coupon_amount as coupon, so.shipping_amount as shipping, so.vat_amount as vat, so.total_amount as total, so.coupon_code as "couponCode",
       so.packed_at as "packedAt", sh.carrier, sh.tracking_number as "trackingNumber", sh.shipped_at as "shippedAt",
-      sh.delivered_at as "deliveredAt", sh.delivered_by as "deliveredBy"
+      sh.delivered_at as "deliveredAt", sh.delivered_by as "deliveredBy", so.cancelled_at as "cancelledAt",
+      so.cancelled_by as "cancelledBy", so.cancel_reason as "cancelReason", so.commission_amount as commission,
+      (select coalesce(sum(rf.amount), 0)::int from refunds rf where rf.seller_order_id = so.id and rf.status = 'succeeded') as refunded
     from seller_orders so join orders o on o.id = so.order_id left join shipments sh on sh.seller_order_id = so.id
     where so.id = ${id} and so.store_id = ${ctx.storeId} and ${PAID}`);
   if (!so) throw new DomainError("not_found", 404);
   const items = await rows<{
-    productSlug: string; productTitle: string; sku: string; options: { name: string; nameEn?: string; value: string }[]; imageKey: string | null;
+    id: string; productSlug: string; productTitle: string; sku: string; options: { name: string; nameEn?: string; value: string }[]; imageKey: string | null;
     regularUnitAmount: number; unitAmount: number; quantity: number; lineTotalAmount: number;
   }>(sql`
-    select product_slug as "productSlug", product_title as "productTitle", sku, options, image_key as "imageKey",
+    select id, product_slug as "productSlug", product_title as "productTitle", sku, options, image_key as "imageKey",
       regular_unit_amount as "regularUnitAmount", unit_amount as "unitAmount", quantity, line_total_amount as "lineTotalAmount"
     from order_items where seller_order_id = ${so.id} order by created_at, sku`);
   const m = so.shippingMethod;
@@ -93,6 +98,7 @@ export async function getOrder(ctx: SellerContext, id: string, urlFor: (key: str
     address: so.address,
     shipping: { code: m.code, name: { th: m.nameTh, en: m.nameEn }, etaDaysMin: m.etaDaysMin, etaDaysMax: m.etaDaysMax },
     items: items.map((i) => ({
+      id: i.id,
       productSlug: i.productSlug,
       title: i.productTitle,
       sku: i.sku,
@@ -125,6 +131,10 @@ export async function getOrder(ctx: SellerContext, id: string, urlFor: (key: str
             deliveredBy: so.deliveredBy,
           }
         : null,
+    canCancel: so.fulfillmentStatus === "unfulfilled" || so.fulfillmentStatus === "packed",
+    cancellation: so.cancelledAt && so.cancelledBy ? { by: so.cancelledBy, reason: so.cancelReason ?? "", at: iso(so.cancelledAt)! } : null,
+    refunded: money(so.refunded),
+    commission: money(so.commission),
   };
 }
 

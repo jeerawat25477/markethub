@@ -45,3 +45,20 @@ export function startImportsWorker() {
   worker.on("failed", (job, err) => console.error(`[imports] failed job=${job?.id} attempt=${job?.attemptsMade}`, err.message));
   return worker;
 }
+
+/**
+ * Moves store money past the return window from "pending" to "available", through the API
+ * (ADR-041). Scheduled hourly by the maintenance worker; returns how many store parts.
+ */
+export async function releaseLedger(): Promise<number> {
+  const body = JSON.stringify({});
+  const res = await fetch(`${env.API_INTERNAL_URL}/api/internal/jobs/ledger-release`, {
+    method: "POST",
+    headers: { "content-type": "application/json", [SIGNATURE_HEADER]: signWebhook(env.INTERNAL_JOB_SECRET, body) },
+    body,
+    signal: AbortSignal.timeout(5 * 60_000),
+  });
+  const answer = (await res.json().catch(() => null)) as { released?: number } | null;
+  if (!res.ok) throw new Error(`ledger-release answered ${res.status} ${JSON.stringify(answer)}`);
+  return answer?.released ?? 0;
+}

@@ -1,9 +1,10 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { timestamps } from "./columns";
-import { orders } from "./orders";
+import { orders, sellerOrders } from "./orders";
+import { returns } from "./returns";
 
-export const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "refunded"] as const;
+export const PAYMENT_STATUSES = ["pending", "succeeded", "failed", "partially_refunded", "refunded"] as const;
 export const REFUND_STATUSES = ["requested", "approved", "succeeded", "rejected"] as const;
 
 export const payments = pgTable(
@@ -22,10 +23,10 @@ export const payments = pgTable(
     ...timestamps,
   },
   (t) => [
-    check("payments_status_chk", sql`${t.status} in ('pending', 'succeeded', 'failed', 'refunded')`),
+    check("payments_status_chk", sql`${t.status} in ('pending', 'succeeded', 'failed', 'partially_refunded', 'refunded')`),
     check("payments_amount_chk", sql`${t.amount} > 0`),
     // At most one live payment per order, so a second "pay" can never charge twice
-    uniqueIndex("payments_order_live_uq").on(t.orderId).where(sql`${t.status} in ('pending', 'succeeded')`),
+    uniqueIndex("payments_order_live_uq").on(t.orderId).where(sql`${t.status} in ('pending', 'succeeded', 'partially_refunded')`),
   ],
 );
 
@@ -57,11 +58,15 @@ export const refunds = pgTable(
     status: text("status", { enum: REFUND_STATUSES }).notNull().default("requested"),
     reason: text("reason").notNull(),
     providerRef: text("provider_ref"),
+    /** The store part refunded (cancel or return); null for a whole-order auto refund. */
+    sellerOrderId: uuid("seller_order_id").references(() => sellerOrders.id, { onDelete: "cascade" }),
+    returnId: uuid("return_id").references(() => returns.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [
     check("refunds_status_chk", sql`${t.status} in ('requested', 'approved', 'succeeded', 'rejected')`),
     check("refunds_amount_chk", sql`${t.amount} > 0`),
     index("refunds_payment_idx").on(t.paymentId),
+    index("refunds_seller_order_idx").on(t.sellerOrderId),
   ],
 );

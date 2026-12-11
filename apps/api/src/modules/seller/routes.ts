@@ -36,6 +36,20 @@ import {
   SellerOrderListQuery,
   ShipOrderBody,
   UpdateCouponBody,
+  CancelBody,
+  ReceiveReturnBody,
+  RejectReturnBody,
+  ReturnIdParams,
+  SellerReturnDto,
+  SellerReturnList,
+  SellerReturnListQuery,
+  FinanceQuery,
+  FinanceSummary,
+  LedgerEntryList,
+  ReplyBody,
+  ReviewIdParams,
+  SellerReviewList,
+  SellerReviewListQuery,
 } from "@repo/contracts";
 import { db } from "@repo/db";
 import { guarded } from "../../lib/errors";
@@ -43,6 +57,12 @@ import { authPlugin } from "../../lib/session";
 import { storage } from "../../lib/services";
 import * as fulfillment from "../orders/fulfillment";
 import * as coupons from "./coupons";
+import * as finance from "./finance";
+import * as reviews from "../reviews";
+import { cancelSellerOrder } from "../orders/cancel";
+import * as returns from "../returns/actions";
+import * as returnQueries from "../returns/queries";
+import { DomainError } from "../../lib/errors";
 import * as imports from "./imports";
 import * as orders from "./orders";
 import * as media from "./media";
@@ -206,6 +226,107 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
           }, status),
         { params: SellerOrderIdParams, body: ShipOrderBody, response: { 200: SellerOrderDetail, ...errors } },
       )
+      .post(
+        "/orders/:id/cancel",
+        ({ user, params, body, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, true);
+            await db.transaction((tx) =>
+              cancelSellerOrder(tx, params.id, { by: "seller", storeId: ctx.storeId, actor: { type: "user", id: user.id } }, body.reason.trim()),
+            );
+            return orders.getOrder(ctx, params.id, urlFor);
+          }, status),
+        { params: SellerOrderIdParams, body: CancelBody, response: { 200: SellerOrderDetail, ...errors } },
+      )
+      // ---- Reviews ----
+      .get(
+        "/reviews",
+        ({ user, query, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, false);
+            return reviews.listForStore(ctx.storeId, Math.floor(query.page ?? 1), query.unanswered === true);
+          }, status),
+        { query: SellerReviewListQuery, response: { 200: SellerReviewList, ...errors } },
+      )
+      .post(
+        "/reviews/:id/reply",
+        ({ user, params, body, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, true);
+            await reviews.reply(ctx.storeId, user.id, params.id, body.reply);
+            return { ok: true as const };
+          }, status),
+        { params: ReviewIdParams, body: ReplyBody, response: { ...errors } },
+      )
+      // ---- Money (ledger) ----
+      .get(
+        "/finance/summary",
+        ({ user, query, status }) => guarded(async () => finance.summary((await sellerContext(user.id, false)).storeId, query.month), status),
+        { query: FinanceQuery, response: { 200: FinanceSummary, ...errors } },
+      )
+      .get(
+        "/finance/entries",
+        ({ user, query, status }) =>
+          guarded(async () => finance.entries((await sellerContext(user.id, false)).storeId, query.month, Math.floor(query.page ?? 1)), status),
+        { query: FinanceQuery, response: { 200: LedgerEntryList, ...errors } },
+      )
+      .get(
+        "/finance/report.csv",
+        async ({ user, query, status, set }) => {
+          const out = await guarded(async () => finance.reportCsv((await sellerContext(user.id, false)).storeId, query.month), status);
+          if (typeof out === "string") {
+            set.headers["content-type"] = "text/csv; charset=utf-8";
+            set.headers["content-disposition"] = `attachment; filename="finance-${finance.monthOf(query.month)}.csv"`;
+          }
+          return out;
+        },
+        { query: FinanceQuery },
+      )
+      // ---- Returns ----
+      .get(
+        "/returns",
+        ({ user, query, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, false);
+            return returnQueries.listForStore(ctx.storeId, query.tab ?? "requested", Math.floor(query.page ?? 1));
+          }, status),
+        { query: SellerReturnListQuery, response: { 200: SellerReturnList, ...errors } },
+      )
+      .get(
+        "/returns/:id",
+        ({ user, params, status }) => guarded(async () => returnFor(await sellerContext(user.id, false), params.id), status),
+        { params: ReturnIdParams, response: { 200: SellerReturnDto, ...errors } },
+      )
+      .post(
+        "/returns/:id/approve",
+        ({ user, params, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, true);
+            await db.transaction((tx) => returns.approveReturn(tx, ctx.storeId, { type: "user", id: user.id }, params.id));
+            return returnFor(ctx, params.id);
+          }, status),
+        { params: ReturnIdParams, response: { 200: SellerReturnDto, ...errors } },
+      )
+      .post(
+        "/returns/:id/reject",
+        ({ user, params, body, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, true);
+            await db.transaction((tx) => returns.rejectReturn(tx, ctx.storeId, { type: "user", id: user.id }, params.id, body.reason));
+            return returnFor(ctx, params.id);
+          }, status),
+        { params: ReturnIdParams, body: RejectReturnBody, response: { 200: SellerReturnDto, ...errors } },
+      )
+      .post(
+        "/returns/:id/receive",
+        ({ user, params, body, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, true);
+            await db.transaction((tx) => returns.receiveReturn(tx, ctx.storeId, { type: "user", id: user.id }, params.id, body.restock));
+            return returnFor(ctx, params.id);
+          }, status),
+        { params: ReturnIdParams, body: ReceiveReturnBody, response: { 200: SellerReturnDto, ...errors } },
+      )
       // ---- Coupons ----
       .get("/coupons", ({ user, status }) => guarded(async () => coupons.listCoupons(await sellerContext(user.id, false)), status), {
         response: { 200: SellerCouponList, ...errors },
@@ -220,3 +341,9 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         { params: CouponIdParams, body: UpdateCouponBody, response: { 200: SellerCouponDto, ...errors } },
       ),
   );
+
+async function returnFor(ctx: { storeId: string }, id: string) {
+  const r = await returnQueries.getForStore(ctx.storeId, id);
+  if (!r) throw new DomainError("not_found", 404);
+  return r;
+}

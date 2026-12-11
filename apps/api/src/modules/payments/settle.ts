@@ -5,6 +5,7 @@ import { env } from "../../env";
 import { audit } from "../../lib/audit";
 import { enqueueOutbox } from "../../lib/outbox";
 import { findCartId, rows, type Tx } from "../cart/queries";
+import { recordOrderSales } from "../ledger";
 import { lowStockCheck, notifyNewOrder } from "../notifications/notify";
 import { renderOrderEmail } from "../orders/emails";
 import { assertTransition } from "../orders/state";
@@ -14,7 +15,7 @@ export type SettleResult = "duplicate" | "ignored" | "paid" | "failed" | "refund
 
 export class PaymentNotFound extends Error {}
 
-type PaymentRow = { id: string; orderId: string; status: "pending" | "succeeded" | "failed" | "refunded"; amount: number; providerRef: string };
+type PaymentRow = { id: string; orderId: string; status: "pending" | "succeeded" | "failed" | "partially_refunded" | "refunded"; amount: number; providerRef: string };
 type OrderRow = { id: string; userId: string; number: string; status: "pending_payment" | "paid" | "processing" | "completed" | "cancelled"; source: "cart" | "buy_now"; totalAmount: number };
 
 /**
@@ -57,7 +58,7 @@ export async function settle(event: ProviderEvent): Promise<SettleResult> {
       if (order.status === "pending_payment") {
         assertTransition("order", "pending_payment", "cancelled");
         await stock.release(tx, order.id);
-        await couponUses.release(tx, order.id);
+      await couponUses.release(tx, order.id);
         await cancel(tx, order.id, "payment_failed");
       }
       return "failed";
@@ -70,6 +71,7 @@ export async function settle(event: ProviderEvent): Promise<SettleResult> {
       assertTransition("order", "pending_payment", "paid");
       await tx.update(schema.orders).set({ status: "paid", paidAt: sql`now()` }).where(eq(schema.orders.id, order.id));
       await couponUses.redeem(tx, order.id);
+      await recordOrderSales(tx, order.id);
       if (order.source === "cart") await removeBoughtFromCart(tx, order);
       await notify(tx, order, "confirmed");
       await notifyNewOrder(tx, order.id);

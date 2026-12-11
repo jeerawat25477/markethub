@@ -9,6 +9,8 @@ import {
   PlaceOrderBody,
   PlaceOrderResponse,
   ReceivedParams,
+  CancelBody,
+  CreateReturnBody,
 } from "@repo/contracts";
 import { db } from "@repo/db";
 import { guarded } from "../../lib/errors";
@@ -19,6 +21,8 @@ import { authPlugin } from "../../lib/session";
 import { checkoutGuarded } from "../checkout/routes";
 import { placeOrder } from "./place";
 import * as q from "./queries";
+import { cancelSellerOrder } from "./cancel";
+import { requestReturn } from "../returns/actions";
 
 const urlFor = (key: string) => storage.publicUrl(key);
 
@@ -65,5 +69,27 @@ export const orderRoutes = new Elysia({ prefix: "/api/orders" })
             return (await q.getOrder(user.id, params.id, urlFor))!;
           }, status),
         { params: ReceivedParams, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse } },
+      )
+      // The buyer cancels one store's part before it is packed; refunded at once (ADR-042)
+      .post(
+        "/:id/seller-orders/:sellerOrderId/cancel",
+        ({ user, params, body, status }) =>
+          guarded(async () => {
+            await db.transaction((tx) =>
+              cancelSellerOrder(tx, params.sellerOrderId, { by: "customer", userId: user.id, orderId: params.id }, body.reason.trim()),
+            );
+            return (await q.getOrder(user.id, params.id, urlFor))!;
+          }, status),
+        { params: ReceivedParams, body: CancelBody, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse } },
+      )
+      // The buyer asks to return items of a delivered store part (ADR-043)
+      .post(
+        "/:id/seller-orders/:sellerOrderId/returns",
+        ({ user, params, body, status }) =>
+          guarded(async () => {
+            await db.transaction((tx) => requestReturn(tx, user.id, params.id, params.sellerOrderId, body));
+            return (await q.getOrder(user.id, params.id, urlFor))!;
+          }, status),
+        { params: ReceivedParams, body: CreateReturnBody, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse } },
       ),
   );

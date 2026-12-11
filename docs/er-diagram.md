@@ -720,3 +720,72 @@ erDiagram
   stores ||--o{ media_assets : "store_id"
   user ||--o{ media_assets : "uploaded_by"
 ```
+
+## หลังการขาย + Ledger (Phase 6)
+
+- `seller_orders` เพิ่ม `commission_bps/commission_amount` (snapshot, ADR-040), `cancelled_at/cancelled_by/cancel_reason` (ครบทั้งสามเมื่อ `cancelled` เท่านั้น), `released_at` (ADR-041)
+- `refunds.seller_order_id` และ `return_id` · ผลรวม `refunds` ต่อ payment ≤ `payments.amount` (ตรวจใน tx) · `payments.status` เพิ่ม `partially_refunded`
+- `inventory_movements.reason` เพิ่ม `cancel`, `return` · `notifications.type` เพิ่ม `order.cancelled`, `return.requested`, `return.shipped_back`
+- `seller_ledger_entries` เพิ่มได้อย่างเดียว ผลรวมต่อ seller order = `total − commission − refunds + commission_reversal`
+
+```mermaid
+erDiagram
+  seller_orders ||--o{ returns : "seller_order_id"
+  returns ||--o{ return_items : "return_id"
+  order_items ||--o{ return_items : "order_item_id"
+  order_items ||--o| reviews : "order_item_id (unique)"
+  products ||--o{ reviews : "product_id"
+  seller_orders ||--o{ refunds : "seller_order_id"
+  returns ||--o{ refunds : "return_id"
+  stores ||--o{ seller_ledger_entries : "store_id"
+  seller_orders ||--o{ seller_ledger_entries : "seller_order_id"
+  refunds ||--o{ seller_ledger_entries : "refund_id"
+  returns {
+    uuid id PK
+    uuid seller_order_id FK
+    uuid order_id FK
+    text user_id FK
+    text status
+    text reason
+    text note
+    text reject_reason "nullable"
+    integer refund_amount
+    text return_carrier "nullable"
+    text return_tracking "nullable"
+    boolean restocked "nullable"
+    timestamptz approved_at "nullable"
+    timestamptz shipped_back_at "nullable"
+    timestamptz received_at "nullable"
+    timestamptz closed_at "nullable"
+  }
+  return_items {
+    uuid id PK
+    uuid return_id FK
+    uuid order_item_id FK
+    integer quantity
+    integer amount
+  }
+  reviews {
+    uuid id PK
+    uuid product_id FK
+    uuid order_item_id FK
+    text user_id FK
+    integer rating
+    text body
+    text seller_reply "nullable"
+    timestamptz replied_at "nullable"
+    text status
+  }
+  seller_ledger_entries {
+    uuid id PK
+    uuid store_id FK
+    uuid seller_order_id FK "nullable"
+    uuid refund_id FK "nullable"
+    uuid return_id FK "nullable"
+    text type
+    text bucket
+    integer amount "signed"
+    text currency
+    timestamptz created_at
+  }
+```

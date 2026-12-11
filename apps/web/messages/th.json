@@ -301,7 +301,9 @@
     "loadError": "โหลดข้อมูลไม่ได้",
     "retry": "ลองใหม่",
     "wishlistCard": "รายการโปรด",
-    "wishlistCardBody": "สินค้าที่เก็บไว้ดูภายหลัง"
+    "wishlistCardBody": "สินค้าที่เก็บไว้ดูภายหลัง",
+    "returnsCard": "คืนสินค้า",
+    "reviewsCard": "รีวิวของฉัน"
   },
   "Help": {
     "title": "ศูนย์ช่วยเหลือ",
@@ -475,18 +477,21 @@
       "unfulfilled": "รอร้านเตรียมสินค้า",
       "packed": "แพ็กแล้ว",
       "shipped": "จัดส่งแล้ว",
-      "delivered": "ได้รับสินค้าแล้ว"
+      "delivered": "ได้รับสินค้าแล้ว",
+      "cancelled": "ยกเลิกแล้ว"
     },
     "payment": {
       "pending": "รอชำระ",
       "succeeded": "ชำระแล้ว",
       "failed": "ไม่สำเร็จ",
-      "refunded": "คืนเงินแล้ว"
+      "refunded": "คืนเงินแล้ว",
+      "partially_refunded": "คืนเงินบางส่วน"
     },
     "cancelReason": {
       "payment_failed": "การชำระเงินไม่สำเร็จ",
       "payment_timeout": "ไม่ได้ชำระเงินภายในเวลาที่กำหนด",
-      "out_of_stock_after_payment": "สินค้าหมดระหว่างที่ชำระเงินเกินเวลา เราคืนเงินให้แล้ว"
+      "out_of_stock_after_payment": "สินค้าหมดระหว่างที่ชำระเงินเกินเวลา เราคืนเงินให้แล้ว",
+      "cancelled_after_payment": "ยกเลิกคำสั่งซื้อทั้งหมดแล้ว และคืนเงินเรียบร้อย"
     },
     "thanksTitle": "ขอบคุณสำหรับคำสั่งซื้อ",
     "thanksBody": "เราได้รับการชำระเงินแล้ว และส่งอีเมลยืนยันให้คุณ",
@@ -777,7 +782,10 @@
       "invalid_code": "โค้ดใช้ได้เฉพาะ A–Z, 0–9 และ - ยาว 4–20 ตัว",
       "invalid_value": "ระบุส่วนลดให้ครบตามชนิดคูปอง",
       "invalid_dates": "วันสิ้นสุดต้องหลังวันเริ่ม",
-      "below_used": "จำนวนสิทธิ์ต้องไม่น้อยกว่าที่ถูกใช้ไปแล้ว"
+      "below_used": "จำนวนสิทธิ์ต้องไม่น้อยกว่าที่ถูกใช้ไปแล้ว",
+      "not_refundable": "คืนเงินรายการนี้ไม่ได้",
+      "refund_too_large": "ยอดคืนเกินยอดที่ชำระ",
+      "already_replied": "ตอบรีวิวนี้ไปแล้ว"
     },
     "navOrders": "คำสั่งซื้อ",
     "navCoupons": "คูปอง",
@@ -787,7 +795,10 @@
     "waiting": {
       "to_pack": "รอแพ็ก",
       "to_ship": "รอส่ง"
-    }
+    },
+    "navReturns": "คืนสินค้า",
+    "navReviews": "รีวิว",
+    "navFinance": "การเงิน"
   },
   "Coupon": {
     "label": "โค้ดส่วนลดของร้าน {store}",
@@ -830,7 +841,8 @@
       "to_ship": "รอส่ง",
       "shipped": "ส่งแล้ว",
       "delivered": "สำเร็จ",
-      "all": "ทั้งหมด"
+      "all": "ทั้งหมด",
+      "cancelled": "ยกเลิก"
     },
     "search": "ค้นหา",
     "searchPlaceholder": "เลขคำสั่งซื้อ",
@@ -841,7 +853,8 @@
       "unfulfilled": "ต้องแพ็ก",
       "packed": "รอส่ง",
       "shipped": "ส่งแล้ว",
-      "delivered": "ได้รับแล้ว"
+      "delivered": "ได้รับแล้ว",
+      "cancelled": "ยกเลิก"
     },
     "pages": "หน้า",
     "prev": "ก่อนหน้า",
@@ -870,7 +883,19 @@
     "trackingHint": "เช่น EF123456789TH",
     "cancel": "ยกเลิก",
     "confirmShip": "บันทึกการส่ง",
-    "print": "พิมพ์ใบแพ็ก"
+    "print": "พิมพ์ใบแพ็ก",
+    "cancelOrder": "ยกเลิกคำสั่งซื้อ",
+    "cancelTitle": "ยกเลิกคำสั่งซื้อนี้?",
+    "cancelBody": "ลูกค้าจะได้รับเงินคืนเต็มจำนวน (รวมค่าส่ง) และสินค้ากลับเข้าสต็อก ย้อนกลับไม่ได้",
+    "cancelReason": "เหตุผล (ลูกค้าจะเห็น)",
+    "cancelConfirm": "ยืนยันยกเลิก",
+    "keep": "ไม่ยกเลิก",
+    "cancelledToast": "ยกเลิกและคืนเงินลูกค้าแล้ว",
+    "cancelledBy": "ยกเลิกโดย{by, select, customer {ลูกค้า} other {ร้าน}} เมื่อ {date}: {reason}",
+    "money": "เงินของร้าน",
+    "commission": "ค่าธรรมเนียม {rate}",
+    "commissionRow": "ค่าธรรมเนียมแพลตฟอร์ม",
+    "refundedRow": "คืนเงินลูกค้าแล้ว"
   },
   "SellerCoupons": {
     "title": "คูปองของร้าน",
@@ -927,6 +952,181 @@
     "markRead": "อ่านแล้ว",
     "pages": "หน้า",
     "prev": "ก่อนหน้า",
-    "next": "ถัดไป"
+    "next": "ถัดไป",
+    "orderCancelled": "ลูกค้ายกเลิกคำสั่งซื้อ {number} (คืนเงินแล้ว)",
+    "returnRequested": "มีคำขอคืนสินค้า คำสั่งซื้อ {number}",
+    "returnShippedBack": "ลูกค้าส่งสินค้าคืนแล้ว คำสั่งซื้อ {number}"
+  },
+  "AfterSales": {
+    "cancel": "ยกเลิกสินค้าจากร้านนี้",
+    "cancelHint": "ร้านยังไม่ได้แพ็ก ยกเลิกได้และรับเงินคืนทันที",
+    "cancelTitle": "ยกเลิกสินค้าจากร้าน {store}?",
+    "cancelBody": "คุณจะได้รับเงินคืน {amount} (รวมค่าส่ง) ย้อนกลับไม่ได้",
+    "reason": "เหตุผล",
+    "reasonPlaceholder": "เช่น สั่งผิดขนาด",
+    "keep": "ไม่ยกเลิก",
+    "confirmCancel": "ยืนยันยกเลิก",
+    "cancelled": "ยกเลิกแล้ว คืนเงินเรียบร้อย",
+    "cancelledBy": "ยกเลิกโดย{by, select, customer {คุณ} other {ร้าน}} เมื่อ {date}: {reason}",
+    "refunded": "คืนเงินแล้ว {amount}",
+    "failed": "ทำรายการไม่สำเร็จ ลองอีกครั้ง",
+    "errors": {
+      "wrong_state": "ทำรายการนี้ไม่ได้แล้ว รีเฟรชหน้าแล้วลองอีกครั้ง",
+      "return_window_closed": "เลยช่วงขอคืนสินค้าแล้ว",
+      "return_open": "มีคำขอคืนที่ยังไม่เสร็จอยู่แล้ว",
+      "too_many": "จำนวนเกินที่คืนได้",
+      "already_reviewed": "คุณรีวิวสินค้านี้แล้ว",
+      "not_delivered": "รีวิวได้หลังได้รับสินค้า"
+    },
+    "returnCta": "ขอคืนสินค้า",
+    "returnUntil": "ขอคืนได้ถึง {date}",
+    "returnTitle": "ขอคืนสินค้า",
+    "returnBody": "เลือกสินค้าและจำนวนที่ต้องการคืน ร้านจะพิจารณาก่อน แล้วคุณส่งของกลับพร้อมเลขพัสดุ (ไม่คืนค่าส่ง)",
+    "quantity": "จำนวน",
+    "returnable": "คืนได้ {count} ชิ้น",
+    "returnReason": "สาเหตุ",
+    "note": "รายละเอียดเพิ่มเติม (ไม่บังคับ)",
+    "send": "ส่งคำขอ",
+    "pickOne": "เลือกอย่างน้อย 1 ชิ้น",
+    "requested": "ส่งคำขอคืนแล้ว รอร้านพิจารณา",
+    "returnStatus": {
+      "requested": "รอร้านพิจารณา",
+      "approved": "อนุมัติแล้ว รอส่งคืน",
+      "rejected": "ไม่อนุมัติ",
+      "cancelled": "ยกเลิกคำขอ",
+      "shipped_back": "ส่งคืนแล้ว",
+      "received": "ร้านได้รับของแล้ว",
+      "refunded": "คืนเงินแล้ว"
+    },
+    "reasons": {
+      "damaged": "สินค้าเสียหาย",
+      "wrong_item": "ได้รับสินค้าผิด",
+      "not_as_described": "ไม่ตรงตามที่ระบุ",
+      "changed_mind": "เปลี่ยนใจ",
+      "other": "อื่น ๆ"
+    },
+    "returnOf": "คำขอคืนเมื่อ {date}",
+    "refundAmount": "ยอดคืน {amount}",
+    "rejectReason": "เหตุผลจากร้าน: {reason}",
+    "shipBack": "ส่งสินค้าคืนแล้ว ใส่เลขพัสดุ",
+    "shipBackHint": "ส่งสินค้าคืนร้านแล้วใส่เลขพัสดุ ร้านจะคืนเงินเมื่อได้รับของ",
+    "carrier": "ขนส่ง",
+    "tracking": "เลขพัสดุ",
+    "save": "บันทึก",
+    "shippedBack": "บันทึกการส่งคืนแล้ว",
+    "withdraw": "ยกเลิกคำขอ",
+    "withdrawn": "ยกเลิกคำขอคืนแล้ว",
+    "trackingLabel": "ส่งคืนทาง {carrier} เลข {tracking}",
+    "review": "เขียนรีวิว",
+    "editReview": "แก้ไขรีวิว",
+    "reviewTitle": "รีวิว {title}",
+    "rating": "คะแนน",
+    "stars": "{count} ดาว",
+    "reviewBody": "ความเห็นของคุณ",
+    "reviewPlaceholder": "สินค้าเป็นอย่างไรบ้าง",
+    "reviewSaved": "บันทึกรีวิวแล้ว ขอบคุณ",
+    "myReturns": "คำขอคืนสินค้า",
+    "myReturnsEmpty": "ยังไม่มีคำขอคืนสินค้า",
+    "myReviews": "รีวิวของฉัน",
+    "toReview": "รอรีวิว",
+    "reviewed": "รีวิวแล้ว",
+    "nothingToReview": "ยังไม่มีสินค้าที่ได้รับ",
+    "storeReply": "คำตอบจากร้าน",
+    "orderLink": "คำสั่งซื้อ {number} · {store}",
+    "deliveredOn": "ได้รับเมื่อ {date}"
+  },
+  "Reviews": {
+    "title": "รีวิวจากผู้ซื้อ",
+    "count": "{count} รีวิว",
+    "none": "ยังไม่มีรีวิว รีวิวได้เฉพาะผู้ที่ซื้อและได้รับสินค้าแล้ว",
+    "outOf": "{avg} จาก 5",
+    "starRow": "{star} ดาว",
+    "all": "ทั้งหมด",
+    "filter": "กรองตามดาว",
+    "verified": "ผู้ซื้อจริง",
+    "edited": "แก้ไขแล้ว",
+    "storeReply": "คำตอบจากร้าน",
+    "more": "ดูรีวิวเพิ่ม",
+    "prev": "ก่อนหน้า",
+    "next": "ถัดไป",
+    "pageOf": "หน้า {page} จาก {count}"
+  },
+  "SellerReturns": {
+    "title": "คำขอคืนสินค้า",
+    "tabs": "สถานะคำขอคืน",
+    "tab": {
+      "requested": "รอพิจารณา",
+      "approved": "รอลูกค้าส่งคืน",
+      "shipped_back": "ส่งคืนแล้ว",
+      "closed": "ปิดแล้ว",
+      "all": "ทั้งหมด"
+    },
+    "empty": "ไม่มีคำขอคืนในสถานะนี้",
+    "order": "คำสั่งซื้อ {number}",
+    "buyer": "ผู้ซื้อ: {name}",
+    "approve": "อนุมัติ",
+    "reject": "ไม่อนุมัติ",
+    "rejectTitle": "ไม่อนุมัติคำขอคืน",
+    "rejectReason": "เหตุผล (ลูกค้าจะเห็น)",
+    "receive": "ได้รับสินค้าคืนแล้ว",
+    "receiveTitle": "ยืนยันว่าได้รับสินค้าคืน?",
+    "receiveBody": "ระบบจะคืนเงิน {amount} ให้ลูกค้าทันที ย้อนกลับไม่ได้",
+    "restock": "นำสินค้ากลับเข้าสต็อก (สภาพดี ขายต่อได้)",
+    "confirm": "ยืนยัน",
+    "cancel": "ยกเลิก",
+    "approved": "อนุมัติแล้ว แจ้งลูกค้าทางอีเมล",
+    "rejected": "ไม่อนุมัติแล้ว แจ้งลูกค้าทางอีเมล",
+    "refunded": "คืนเงินลูกค้าแล้ว",
+    "viewOrder": "ดูคำสั่งซื้อ",
+    "restocked": "{yes, select, true {คืนเข้าสต็อกแล้ว} other {ไม่คืนเข้าสต็อก}}"
+  },
+  "SellerReviews": {
+    "title": "รีวิวสินค้า",
+    "unanswered": "ยังไม่ตอบ ({count})",
+    "all": "ทั้งหมด",
+    "empty": "ยังไม่มีรีวิว",
+    "reply": "ตอบรีวิว",
+    "replyHint": "ตอบได้ครั้งเดียว และแก้ไขภายหลังไม่ได้",
+    "send": "ส่งคำตอบ",
+    "replied": "ส่งคำตอบแล้ว",
+    "yourReply": "คำตอบของร้าน"
+  },
+  "SellerFinance": {
+    "title": "การเงินของร้าน",
+    "noTransfer": "ระบบยังไม่โอนเงินอัตโนมัติ ยอด \"พร้อมถอน\" จะถูกโอนและบันทึกโดยผู้ดูแลระบบ",
+    "pending": "รอดำเนินการ",
+    "pendingHint": "รอพ้นช่วงคืนสินค้า 7 วันหลังลูกค้าได้รับ",
+    "available": "พร้อมถอน",
+    "month": "เดือน",
+    "show": "แสดง",
+    "sales": "ยอดขาย",
+    "commission": "ค่าธรรมเนียม ({rate}%)",
+    "refunds": "คืนเงินลูกค้า",
+    "commissionBack": "ค่าธรรมเนียมที่ได้คืน",
+    "net": "สุทธิ",
+    "entries": "รายการเคลื่อนไหว",
+    "empty": "ไม่มีรายการในเดือนนี้",
+    "date": "วันที่",
+    "type": "ประเภท",
+    "bucket": "ถัง",
+    "amount": "จำนวน",
+    "order": "คำสั่งซื้อ",
+    "csv": "ดาวน์โหลดรายงาน CSV",
+    "types": {
+      "sale": "ยอดขาย",
+      "commission": "ค่าธรรมเนียม",
+      "refund": "คืนเงิน",
+      "commission_reversal": "คืนค่าธรรมเนียม",
+      "release": "พ้นช่วงรอ",
+      "payout": "โอนออก",
+      "adjustment": "ปรับปรุง"
+    },
+    "buckets": {
+      "pending": "รอดำเนินการ",
+      "available": "พร้อมถอน"
+    },
+    "prev": "ก่อนหน้า",
+    "next": "ถัดไป",
+    "pageOf": "หน้า {page} จาก {count}"
   }
 }

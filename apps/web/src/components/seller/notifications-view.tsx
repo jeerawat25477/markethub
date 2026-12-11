@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertTriangle, ShoppingBag } from "lucide-react";
+import { AlertTriangle, ShoppingBag, Undo2 } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
 import { useState } from "react";
 import type { NotificationDto, NotificationList, UnreadCount } from "@repo/contracts";
@@ -32,7 +32,13 @@ export function NotificationsView({ data }: { data: NotificationList }) {
   const text = (n: NotificationDto) =>
     n.type === "order.new"
       ? t("orderNew", { number: String(n.data.orderNumber), total: money({ amount: Number(n.data.total), currency: "THB" }, locale) })
-      : t("stockLow", { title: String(n.data.title), sku: String(n.data.sku), count: Number(n.data.available) });
+      : n.type === "stock.low"
+        ? t("stockLow", { title: String(n.data.title), sku: String(n.data.sku), count: Number(n.data.available) })
+        : n.type === "order.cancelled"
+          ? t("orderCancelled", { number: String(n.data.orderNumber) })
+          : n.type === "return.requested"
+            ? t("returnRequested", { number: String(n.data.orderNumber) })
+            : t("returnShippedBack", { number: String(n.data.orderNumber) });
 
   return (
     <div className="space-y-4">
@@ -50,7 +56,7 @@ export function NotificationsView({ data }: { data: NotificationList }) {
         ) : (
           <ul className="divide-y" data-testid="notifications">
             {items.map((n) => {
-              const Icon = n.type === "order.new" ? ShoppingBag : AlertTriangle;
+              const Icon = n.type === "order.new" ? ShoppingBag : n.type === "stock.low" ? AlertTriangle : Undo2;
               return (
                 <li key={n.id} className={cn("flex items-start gap-3 py-3 text-sm", !n.read && "font-medium")} data-testid="notification" data-type={n.type}>
                   <Icon className={cn("mt-0.5 size-4 shrink-0", n.type === "stock.low" ? "text-deal" : "text-success")} aria-hidden />

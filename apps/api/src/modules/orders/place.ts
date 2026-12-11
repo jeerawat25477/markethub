@@ -4,7 +4,9 @@ import { sql } from "drizzle-orm";
 import type { PlaceOrderResponse } from "@repo/contracts";
 import { rows, type Tx } from "../cart/queries";
 import { buildQuote, CheckoutError, getSession } from "../checkout/queries";
+import { env } from "../../env";
 import { paymentProvider } from "../payments/provider";
+import { commission } from "../pricing";
 
 /** Stock is held this long for an unpaid order (systemPatterns.md). */
 export const RESERVATION_MINUTES = 15;
@@ -76,6 +78,9 @@ export async function placeOrder(tx: Tx, userId: string, sessionId: string, urlF
         totalAmount: s.total,
         couponCode: s.coupon > 0 ? g.coupon!.code : null,
         couponAmount: s.coupon,
+        // The fee is fixed now, so a later rate change never alters this order (ADR-040)
+        commissionBps: env.COMMISSION_RATE_BPS,
+        commissionAmount: commission(s.subtotal - s.discount, env.COMMISSION_RATE_BPS),
       })
       .returning({ id: schema.sellerOrders.id });
     if (s.coupon > 0) couponHolds.push({ couponId: g.coupon!.coupon!.id, sellerOrderId: sellerOrder!.id, amount: s.coupon });

@@ -2,11 +2,19 @@ import { Type as T, type Static } from "@sinclair/typebox";
 import { LocalizedText, MoneyDto } from "./catalog";
 import { ShippingCode, Totals } from "./checkout";
 import { FulfillmentStatus, OrderAddress, OrderItemDto, OrderStatus } from "./orders";
+import { Cancellation } from "./returns";
 import { Carrier, ShipmentDto, TRACKING_NUMBER_PATTERN } from "./shipping";
 
 /** Tabs of the seller's order list. */
-export const SELLER_ORDER_TABS = ["to_pack", "to_ship", "shipped", "delivered", "all"] as const;
-export const SellerOrderTab = T.Union([T.Literal("to_pack"), T.Literal("to_ship"), T.Literal("shipped"), T.Literal("delivered"), T.Literal("all")]);
+export const SELLER_ORDER_TABS = ["to_pack", "to_ship", "shipped", "delivered", "cancelled", "all"] as const;
+export const SellerOrderTab = T.Union([
+  T.Literal("to_pack"),
+  T.Literal("to_ship"),
+  T.Literal("shipped"),
+  T.Literal("delivered"),
+  T.Literal("cancelled"),
+  T.Literal("all"),
+]);
 export type SellerOrderTab = Static<typeof SellerOrderTab>;
 
 export const SellerOrderListQuery = T.Object({
@@ -52,6 +60,11 @@ export const SellerOrderDetail = T.Object({
   totals: Totals,
   packedAt: T.Union([T.String(), T.Null()]),
   shipment: T.Union([ShipmentDto, T.Null()]),
+  /** The store may still cancel (paid, not shipped). */
+  canCancel: T.Boolean(),
+  cancellation: T.Union([Cancellation, T.Null()]),
+  refunded: MoneyDto,
+  commission: MoneyDto,
 });
 export type SellerOrderDetail = Static<typeof SellerOrderDetail>;
 
@@ -70,13 +83,19 @@ export const FULFILLMENT_ERRORS = ["wrong_state", "not_paid"] as const;
 
 // ---- Notifications (the bell) ----
 
-export const NotificationType = T.Union([T.Literal("order.new"), T.Literal("stock.low")]);
+export const NotificationType = T.Union([
+  T.Literal("order.new"),
+  T.Literal("stock.low"),
+  T.Literal("order.cancelled"),
+  T.Literal("return.requested"),
+  T.Literal("return.shipped_back"),
+]);
 export type NotificationType = Static<typeof NotificationType>;
 
 export const NotificationDto = T.Object({
   id: T.String(),
   type: NotificationType,
-  /** order.new: orderNumber, total (satang) · stock.low: title, sku, available */
+  /** order.new: orderNumber, total (satang) · stock.low: title, sku, available · order.cancelled / return.*: orderNumber */
   data: T.Record(T.String(), T.Union([T.String(), T.Number()])),
   link: T.Union([T.String(), T.Null()]),
   read: T.Boolean(),

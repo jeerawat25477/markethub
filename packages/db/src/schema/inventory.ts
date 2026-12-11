@@ -4,7 +4,7 @@ import { productVariants } from "./catalog";
 import { orders } from "./orders";
 
 export const RESERVATION_STATUSES = ["active", "committed", "released"] as const;
-export const MOVEMENT_REASONS = ["initial", "reserve", "release", "sale", "adjust", "import"] as const;
+export const MOVEMENT_REASONS = ["initial", "reserve", "release", "sale", "adjust", "import", "cancel", "return"] as const;
 
 /** Stock held for an unpaid order. Released by the worker after `expires_at`. */
 export const stockReservations = pgTable(
@@ -53,7 +53,7 @@ export const inventoryMovements = pgTable(
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
-    check("inventory_movements_reason_chk", sql`${t.reason} in ('initial', 'reserve', 'release', 'sale', 'adjust', 'import')`),
+    check("inventory_movements_reason_chk", sql`${t.reason} in ('initial', 'reserve', 'release', 'sale', 'adjust', 'import', 'cancel', 'return')`),
     check("inventory_movements_delta_chk", sql`${t.deltaOnHand} <> 0 or ${t.deltaReserved} <> 0`),
     index("inventory_movements_variant_idx").on(t.variantId, t.createdAt),
     index("inventory_movements_order_idx").on(t.orderId),

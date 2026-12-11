@@ -8,7 +8,8 @@ import { timestamps } from "./columns";
 
 /** Allowed values; the transitions between them live in `apps/api/src/modules/orders/state.ts`. */
 export const ORDER_STATUSES = ["pending_payment", "paid", "processing", "completed", "cancelled"] as const;
-export const FULFILLMENT_STATUSES = ["unfulfilled", "packed", "shipped", "delivered"] as const;
+export const FULFILLMENT_STATUSES = ["unfulfilled", "packed", "shipped", "delivered", "cancelled"] as const;
+export const CANCELLED_BY = ["customer", "seller"] as const;
 export const SHIPPING_CODES = ["standard", "express"] as const;
 export const CHECKOUT_SOURCES = ["cart", "buy_now"] as const;
 
@@ -153,6 +154,14 @@ export const sellerOrders = pgTable(
     packedAt: timestamp("packed_at", { withTimezone: true }),
     shippedAt: timestamp("shipped_at", { withTimezone: true }),
     deliveredAt: timestamp("delivered_at", { withTimezone: true }),
+    /** Platform fee: rate (basis points) and amount fixed when the order was placed (ADR-040). */
+    commissionBps: integer("commission_bps").notNull().default(0),
+    commissionAmount: integer("commission_amount").notNull().default(0),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    cancelledBy: text("cancelled_by", { enum: CANCELLED_BY }),
+    cancelReason: text("cancel_reason"),
+    /** When the store's money moved from pending to available in the ledger (ADR-041). */
+    releasedAt: timestamp("released_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -166,6 +175,15 @@ export const sellerOrders = pgTable(
       sql`${t.couponAmount} >= 0 and ${t.couponAmount} <= ${t.discountAmount} and (${t.couponAmount} = 0 or ${t.couponCode} is not null)`,
     ),
     index("seller_orders_fulfillment_idx").on(t.storeId, t.fulfillmentStatus, t.createdAt),
+    check(
+      "seller_orders_commission_chk",
+      sql`${t.commissionBps} between 0 and 10000 and ${t.commissionAmount} >= 0 and ${t.commissionAmount} <= ${t.subtotalAmount} - ${t.discountAmount}`,
+    ),
+    check(
+      "seller_orders_cancel_chk",
+      sql`(${t.fulfillmentStatus} = 'cancelled') = (${t.cancelledAt} is not null and ${t.cancelledBy} in (${inList(CANCELLED_BY)}) and ${t.cancelReason} is not null)`,
+    ),
+    index("seller_orders_release_idx").on(t.deliveredAt).where(sql`${t.releasedAt} is null and ${t.deliveredAt} is not null`),
   ],
 );
 

@@ -224,3 +224,28 @@
 - **บริบท:** ผู้ใช้เลือก (2026-12-11) กระดิ่งในแอปทุกเรื่อง อีเมลเฉพาะออเดอร์ใหม่
 - **ตัดสินใจ:** ตาราง `notifications` ต่อ user (ไม่ใช่ต่อร้าน) · `notifyNewOrder` ใน `settle()` ตอนชำระสำเร็จ: ทุกสมาชิกของทุกร้านในออเดอร์ได้ `order.new` + อีเมลผ่าน outbox · `lowStockCheck(tx, variantIds)` หลังขาย (`settle`), ผู้ขายปรับสต็อกลด และนำเข้า CSV: INSERT…SELECT เดียว แจ้ง `stock.low` ให้สมาชิกที่ยังไม่มีแจ้งเตือน `stock.low` ที่ยังไม่อ่านของ variant นั้น (กันซ้ำต่อคน) เมื่อ `available ≤ low_stock_threshold` · API `GET /api/notifications`, `/unread-count`, `POST /read {ids}|{all}` อ่าน/แก้ได้เฉพาะของตัวเอง
 - **ผล:** กระดิ่งใน nav ของ Seller Center อ่านจำนวนใหม่ทุกครั้งที่เปลี่ยนหน้า (ไม่มี push/polling) · ลูกค้ายังไม่มีกระดิ่ง (ใช้อีเมลยืนยัน/ส่งของ)
+
+## ADR-040 · 2026-12-11 · ค่าธรรมเนียมแพลตฟอร์มแบบ snapshot และวิธีคิดยอดคืนเงิน
+- **บริบท:** ผู้ใช้เลือก (2026-12-11) ค่าธรรมเนียม % เดียวทั้งแพลตฟอร์มของยอดสินค้าหลังส่วนลด/คูปอง ไม่คิดจากค่าส่ง และคืนค่าธรรมเนียมตามสัดส่วนเมื่อคืนเงิน
+- **ตัดสินใจ:** `COMMISSION_RATE_BPS` (ค่าเริ่มต้น 500 = 5%) ใน config · `placeOrder` บันทึก `seller_orders.commission_bps` และ `commission_amount = commission(subtotal − discount, bps)` (half-up) เปลี่ยนอัตราภายหลังไม่กระทบออเดอร์เก่า · ยอดคืนต่อรายการ `returnLineAmount()` = (`lineTotal − couponShare`) × qty/qtyซื้อ ปัด half-up และชิ้นสุดท้ายรับเศษ ทำให้คืนครบทุกชิ้น = ยอดที่จ่ายจริงของรายการพอดี · ค่าธรรมเนียมคืน `commissionReversal()` ตามสัดส่วนยอดสินค้าที่คืนสะสม และไม่เกินที่เหลือ (คืนสินค้าครบ = คืนค่าธรรมเนียมทั้งหมด) · ยกเลิกทั้งร้านคืนเต็มยอดร้านรวมค่าส่ง ส่วนคืนสินค้าไม่คืนค่าส่ง
+- **ผล:** ยังไม่มีหน้าตั้งค่าอัตรา (แก้ผ่าน env) · VAT ของยอดคืนไม่แยกบันทึก (ใบกำกับภาษีเป็นงานภายหลัง)
+
+## ADR-041 · 2026-12-11 · Ledger ผู้ขายแบบ append-only 2 ถัง และช่วงรอ 7 วัน
+- **บริบท:** Master Prompt §6 ต้องตรวจย้อนหลังได้ แยกยอดขาย/ค่าธรรมเนียม/Refund/ยอดจ่ายออก และห้ามจำลองว่าโอนเงินจริง · ผู้ใช้เลือกให้ยอด "รอดำเนินการ" จนพ้นช่วงคืนสินค้า
+- **ตัดสินใจ:** `seller_ledger_entries` เพิ่มได้อย่างเดียว (ไม่มี `updated_at`) `amount` มีเครื่องหมาย ถัง `pending`/`available` · ชำระสำเร็จ (`settle`) → `sale` (+ยอดร้าน) และ `commission` (−) ใน `pending` · คืนเงินทุกทางผ่าน `refundSellerOrder()` (`modules/refunds`) → `refund` (−) + `commission_reversal` (+) ในถังตาม `released_at` · worker cron `ledger.release` (`37 * * * *`) เรียก `POST /api/internal/jobs/ledger-release` ที่เซ็น HMAC ปล่อย seller order ที่ `delivered_at + 7 วัน ≤ now` และไม่มีคำขอคืนค้าง (ตรวจซ้ำใต้ row lock) → `release` 2 แถว (pending −สุทธิ, available +สุทธิ) + `released_at` · unique `(seller_order_id, type, bucket)` ของ sale/commission/release และ `(refund_id, type)` กันเขียนซ้ำ
+- **ผล:** ยอดคงเหลือ = `sum(amount) group by bucket` · ไม่มีปุ่มโอน `payout` จะบันทึกโดย admin ใน Phase 7 · ไม่ backfill ledger ของออเดอร์ dev ที่จ่ายก่อน migration 0012
+
+## ADR-042 · 2026-12-11 · ยกเลิกหลังชำระเงินทีละร้าน
+- **บริบท:** ผู้ใช้เลือกให้ลูกค้ายกเลิกเองได้ก่อนร้านแพ็ก (ทีละร้าน) และคืนเงินทันที ผู้ขายยกเลิกได้ก่อนส่งโดยต้องมีเหตุผล
+- **ตัดสินใจ:** `cancelSellerOrder()` (`modules/orders/cancel.ts`) ใน transaction เดียวที่ lock seller order: fulfillment → `cancelled` (+ `cancelled_by`, `cancel_reason`) → `stock.restock(…, "cancel")` → `couponUses.releaseSellerOrder` → ลด `sold_count` → `refundSellerOrder` เต็มยอดร้าน → `refreshOrderStatus` (ทุกร้านยกเลิก → ออเดอร์ `cancelled` เหตุผล `cancelled_after_payment` · ที่เหลือส่งถึงครบ → `completed`) → แจ้งเตือนร้าน `order.cancelled` (เมื่อลูกค้ายกเลิก) + อีเมลลูกค้า · ลูกค้า `unfulfilled` เท่านั้น ผู้ขาย `unfulfilled|packed` ผิดสถานะ 409 `wrong_state` · payment `succeeded → partially_refunded → refunded`
+- **ผล:** รายการผู้ขายกรองออเดอร์ที่ "เคยจ่าย" ด้วย `paid_at is not null` (แท็บ "ยกเลิก") · `lock()` หาเจอออเดอร์ `cancelled` เฉพาะส่วนที่ยกเลิกแล้ว (กดซ้ำได้ 409)
+
+## ADR-043 · 2026-12-11 · วงจรคืนสินค้า: ผู้ขายอนุมัติ + ส่งของกลับ
+- **บริบท:** ผู้ใช้เลือก (2026-12-11) ผู้ขายอนุมัติ ลูกค้าส่งของกลับพร้อมเลขพัสดุ ผู้ขายกดได้รับแล้วคืนเงิน ขอได้ภายใน 7 วันหลังได้รับ
+- **ตัดสินใจ:** `returns` + `return_items` · state machine `requested → approved|rejected|cancelled`, `approved → shipped_back|cancelled`, `shipped_back → received → refunded` · คำขอเปิดได้ 1 ใบต่อ seller order (partial unique) จำนวนรวมที่คืน ≤ ที่ซื้อ (ตรวจใน tx) ยอดคืนคำนวณตอนขอ (ADR-040) · เลยช่วง 409 `return_window_closed` (`RETURN_WINDOW_DAYS = 7` ใน contracts) · รับของ: เลือกคืนสต็อก (`stock.restock(…, "return")`) → ลด `sold_count` → `refundSellerOrder` → `refunded` · แจ้งเตือนร้าน `return.requested`/`return.shipped_back` · อีเมลลูกค้าเมื่ออนุมัติ/ปฏิเสธ/คืนเงิน · คำขอค้างทำให้ ledger ยังไม่ release
+- **ผล:** ยังไม่มีแนบรูป ข้อพิพาท หรือการจัดการคำขอที่ร้านไม่ตอบ (Phase 7 admin) · คูปองไม่คืนสิทธิ์เมื่อคืนสินค้า
+
+## ADR-044 · 2026-12-11 · รีวิวจากผู้ซื้อจริง และคะแนนคำนวณใหม่ทุกครั้ง
+- **บริบท:** Master Prompt §5.3/§5.6 รีวิวจากผู้ซื้อจริงของสินค้าที่ซื้อแล้ว
+- **ตัดสินใจ:** `reviews.order_item_id` unique (1 รีวิวต่อรายการที่ได้รับ) เขียนได้เมื่อ seller order `delivered` และเป็นของผู้ซื้อ แก้ไขได้ · ทุกการเขียนคำนวณ `products.rating_avg` (×100) / `rating_count` ใหม่จากรีวิว `visible` ใน tx เดียวกัน (ไม่สะสมทีละขั้น) · ผู้ขายตอบได้ครั้งเดียว · หน้าสาธารณะแสดงชื่อ + อักษรแรกของนามสกุล และ badge "ผู้ซื้อจริง" · PDP อ่านรีวิวแบบไม่ cache (ผู้เขียนเห็นทันที) และ structured data ใส่ `aggregateRating` เฉพาะเมื่อมีรีวิว
+- **ผล:** ยังไม่มีรูปในรีวิว · ซ่อนรีวิว (`hidden`) เป็นงาน admin Phase 7

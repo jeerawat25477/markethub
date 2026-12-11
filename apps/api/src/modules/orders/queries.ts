@@ -1,13 +1,17 @@
 
 import { sql } from "drizzle-orm";
-import { type OrderDetailDto, type OrderList, type OrderSummaryDto, type ShipmentDto, trackingUrl } from "@repo/contracts";
+import { db } from "@repo/db";
+import { type OrderDetailDto, type OrderList, type OrderSummaryDto, RETURN_WINDOW_DAYS, type ShipmentDto, trackingUrl } from "@repo/contracts";
 import { rows } from "../cart/queries";
+import { loadReturns, stripRow } from "../returns/queries";
 import { paymentProvider } from "../payments/provider";
 
 export const ORDERS_PAGE_SIZE = 10;
 
 const money = (amount: number) => ({ amount, currency: "THB" as const });
 const iso = (d: Date | string | null) => (d ? new Date(d).toISOString() : null);
+/** Return statuses that block a new request for the same store part. */
+const OPEN_RETURN = new Set(["requested", "approved", "shipped_back", "received"]);
 
 type SummaryRow = {
   id: string;
@@ -99,15 +103,27 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
     shippedAt: Date | null;
     deliveredAt: Date | null;
     deliveredBy: "customer" | "auto" | null;
+    soDeliveredAt: Date | null;
+    cancelledAt: Date | null;
+    cancelledBy: "customer" | "seller" | null;
+    cancelReason: string | null;
+    returnWindowEndsAt: Date | null;
+    windowOpen: boolean;
+    refunded: number;
   }>(sql`
     select so.id, so.store_name as "storeName", so.fulfillment_status as "fulfillmentStatus", so.shipping_method as "shippingMethod",
       so.subtotal_amount as "subtotalAmount", so.discount_amount as "discountAmount", so.shipping_amount as "shippingAmount",
       so.vat_amount as "vatAmount", so.total_amount as "totalAmount", so.coupon_code as "couponCode", so.coupon_amount as "couponAmount",
       so.packed_at as "packedAt", sh.carrier, sh.tracking_number as "trackingNumber", sh.shipped_at as "shippedAt",
-      sh.delivered_at as "deliveredAt", sh.delivered_by as "deliveredBy"
+      sh.delivered_at as "deliveredAt", sh.delivered_by as "deliveredBy", so.delivered_at as "soDeliveredAt",
+      so.cancelled_at as "cancelledAt", so.cancelled_by as "cancelledBy", so.cancel_reason as "cancelReason",
+      so.delivered_at + make_interval(days => ${RETURN_WINDOW_DAYS}) as "returnWindowEndsAt",
+      coalesce(so.delivered_at + make_interval(days => ${RETURN_WINDOW_DAYS}) > now(), false) as "windowOpen",
+      (select coalesce(sum(rf.amount), 0)::int from refunds rf where rf.seller_order_id = so.id and rf.status = 'succeeded') as refunded
     from seller_orders so left join shipments sh on sh.seller_order_id = so.id
     where so.order_id = ${id} order by so.store_name`);
   const items = await rows<{
+    id: string;
     sellerOrderId: string;
     productSlug: string;
     productTitle: string;
@@ -119,11 +135,24 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
     quantity: number;
     lineTotalAmount: number;
   }>(sql`
-    select oi.seller_order_id as "sellerOrderId", oi.product_slug as "productSlug", oi.product_title as "productTitle", oi.sku,
+    select oi.id, oi.seller_order_id as "sellerOrderId", oi.product_slug as "productSlug", oi.product_title as "productTitle", oi.sku,
       oi.options, oi.image_key as "imageKey", oi.regular_unit_amount as "regularUnitAmount", oi.unit_amount as "unitAmount",
       oi.quantity, oi.line_total_amount as "lineTotalAmount"
     from order_items oi join seller_orders so on so.id = oi.seller_order_id where so.order_id = ${id} order by oi.created_at`);
-  const [payment] = await rows<{ status: "pending" | "succeeded" | "failed" | "refunded"; provider: string; providerRef: string; amount: number; refunded: number | null }>(sql`
+  const returns = await loadReturns(db, sql`r.order_id = ${id}`);
+  const reviewed = new Map(
+    (
+      await rows<{ orderItemId: string; id: string }>(sql`
+      select r.order_item_id as "orderItemId", r.id from reviews r join order_items oi on oi.id = r.order_item_id
+      join seller_orders so on so.id = oi.seller_order_id where so.order_id = ${id}`)
+    ).map((x) => [x.orderItemId, x.id]),
+  );
+  const returnedQty = new Map<string, number>();
+  for (const ret of returns) {
+    if (ret.status === "rejected" || ret.status === "cancelled") continue;
+    for (const i of ret.items) returnedQty.set(i.orderItemId, (returnedQty.get(i.orderItemId) ?? 0) + i.quantity);
+  }
+  const [payment] = await rows<{ status: "pending" | "succeeded" | "failed" | "partially_refunded" | "refunded"; provider: string; providerRef: string; amount: number; refunded: number | null }>(sql`
     select p.status, p.provider, p.provider_ref as "providerRef", p.amount,
       (select sum(r.amount)::int from refunds r where r.payment_id = p.id and r.status = 'succeeded') as refunded
     from payments p where p.order_id = ${id} order by p.created_at desc limit 1`);
@@ -153,12 +182,14 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
     address: o.shippingAddress,
     sellerOrders: sellerOrders.map((s) => {
       const mine = items.filter((i) => i.sellerOrderId === s.id);
+      const soReturns = returns.filter((x) => x.sellerOrderId === s.id);
       return {
         id: s.id,
         storeName: s.storeName,
         fulfillmentStatus: s.fulfillmentStatus,
         shipping: { code: s.shippingMethod.code, name: { th: s.shippingMethod.nameTh, en: s.shippingMethod.nameEn }, etaDaysMin: s.shippingMethod.etaDaysMin, etaDaysMax: s.shippingMethod.etaDaysMax },
         items: mine.map((i) => ({
+          id: i.id,
           productSlug: i.productSlug,
           title: i.productTitle,
           sku: i.sku,
@@ -184,6 +215,26 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
             : null,
         canConfirmReceipt: s.fulfillmentStatus === "shipped",
         totals: totals(s, mine.reduce((a, i) => a + i.quantity, 0)),
+        canCancel: s.fulfillmentStatus === "unfulfilled" && (o.status === "paid" || o.status === "processing"),
+        cancellation: s.cancelledAt && s.cancelledBy ? { by: s.cancelledBy, reason: s.cancelReason ?? "", at: iso(s.cancelledAt)! } : null,
+        returnWindowEndsAt: iso(s.returnWindowEndsAt),
+        canReturn:
+          s.fulfillmentStatus === "delivered" &&
+          s.windowOpen &&
+          !soReturns.some((x) => OPEN_RETURN.has(x.status)) &&
+          mine.some((i) => i.quantity > (returnedQty.get(i.id) ?? 0)),
+        returns: soReturns.map(stripRow),
+        refunded: money(s.refunded),
+        lines: Object.fromEntries(
+          mine.map((i) => [
+            i.id,
+            {
+              returnable: s.fulfillmentStatus === "delivered" ? Math.max(0, i.quantity - (returnedQty.get(i.id) ?? 0)) : 0,
+              reviewId: reviewed.get(i.id) ?? null,
+              canReview: s.fulfillmentStatus === "delivered" && !reviewed.has(i.id),
+            },
+          ]),
+        ),
       };
     }),
     totals: totals(o, items.reduce((a, i) => a + i.quantity, 0)),

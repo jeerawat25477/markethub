@@ -4,6 +4,7 @@ import { env } from "../../env";
 import { DomainError } from "../../lib/errors";
 import { db } from "@repo/db";
 import { autoDeliver } from "../orders/fulfillment";
+import { releaseDue } from "../ledger/release";
 import { runImport } from "../seller/imports";
 
 /**
@@ -18,6 +19,14 @@ export const internalRoutes = new Elysia({ prefix: "/api/internal/jobs" })
     async ({ request, body, status }) => {
       if (!signed(request, typeof body === "string" ? body : "")) return status(401, { error: "bad_signature" });
       return { delivered: await db.transaction((tx) => autoDeliver(tx)) };
+    },
+    { parse: "text" },
+  )
+  .post(
+    "/ledger-release",
+    async ({ request, body, status }) => {
+      if (!signed(request, typeof body === "string" ? body : "")) return status(401, { error: "bad_signature" });
+      return { released: await releaseDue() };
     },
     { parse: "text" },
   )

@@ -77,6 +77,8 @@ Sellers manage their store, products, variants, prices and stock at `/seller`. P
 
 **CSV import** (`/seller/imports`, template download on the page): UTF-8, one row per variant, at most 1,000 rows, columns `handle,title,category,brand,description,sku,color,size,price,compare_at,stock`. Rows with the same `handle` form one product (an existing handle of yours updates it); `category` is a sub-category slug such as `men-clothing`; prices are in baht (`199.50`); `stock` sets the stock count. Bad cells are reported per row with an `errors.csv` download; good rows are still saved, new products as drafts. The worker's `imports` queue asks the API to run the import through `/api/internal/jobs/catalog-import`, signed with `INTERNAL_JOB_SECRET` (at least 32 characters, same value for api and worker).
 
+**After-sales and store money:** a buyer can cancel one store's items before the store packs them (refunded at once), the store can cancel until it ships, and a buyer can ask to return items within 7 days of delivery (store approves → buyer ships back with a tracking number → store confirms → refund). Buyers review items they received; the store replies once. Every paid store order books its sale and the platform fee (`COMMISSION_RATE_BPS`, default `500` = 5% of items after discounts) into a "pending" balance; the `maintenance` queue's hourly `ledger.release` job moves it to "available" once the return window has passed (`/api/internal/jobs/ledger-release`, signed with `INTERNAL_JOB_SECRET`). `/seller/finance` shows both balances and a CSV report; no money is transferred by the system.
+
 Send a test email through the whole chain (API → outbox → BullMQ → worker → Mailpit):
 
 ```bash

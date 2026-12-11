@@ -13,6 +13,8 @@ import { paymentRoutes } from "./modules/payments/routes";
 import { adminApplicationRoutes, applicationRoutes } from "./modules/sellers/routes";
 import { sellerRoutes } from "./modules/seller/routes";
 import { internalRoutes } from "./modules/internal/routes";
+import { returnRoutes } from "./modules/returns/routes";
+import { reviewRoutes } from "./modules/reviews/routes";
 import { notificationRoutes } from "./modules/notifications/routes";
 
 // Every route lives under /api: in the browser the API shares the site's origin
@@ -30,6 +32,8 @@ export const app = new Elysia()
   .use(applicationRoutes)
   .use(adminApplicationRoutes)
   .use(sellerRoutes)
+  .use(returnRoutes)
+  .use(reviewRoutes)
   .use(notificationRoutes)
   .use(internalRoutes);
 
