@@ -90,6 +90,16 @@ export async function overview(ctx: SellerContext): Promise<SellerOverviewDto> {
     from products p join product_variants pv on pv.product_id = p.id join inventory i on i.variant_id = pv.id
     where p.store_id = ${ctx.storeId} and p.status = 'active' and pv.is_active and i.on_hand - i.reserved <= i.low_stock_threshold
     order by available, p.title limit 10`);
-  return { store: await getStore(ctx), counts: { draft: count("draft"), active: count("active"), archived: count("archived") }, lowStock };
+  const [waiting] = await rows<{ toPack: number; toShip: number }>(sql`
+    select count(*) filter (where so.fulfillment_status = 'unfulfilled')::int as "toPack",
+           count(*) filter (where so.fulfillment_status = 'packed')::int as "toShip"
+    from seller_orders so join orders o on o.id = so.order_id
+    where so.store_id = ${ctx.storeId} and o.status in ('paid', 'processing')`);
+  return {
+    store: await getStore(ctx),
+    counts: { draft: count("draft"), active: count("active"), archived: count("archived") },
+    lowStock,
+    orders: waiting!,
+  };
 }
 

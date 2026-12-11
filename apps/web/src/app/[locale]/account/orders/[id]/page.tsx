@@ -5,6 +5,8 @@ import type { OrderDetailDto } from "@repo/contracts";
 import { ProductImage } from "@/components/catalog/product-image";
 import { OrderRefresher } from "@/components/orders/order-refresher";
 import { OrderStatusBadge } from "@/components/orders/order-status-badge";
+import { ConfirmReceipt } from "@/components/orders/confirm-receipt";
+import { ShipmentInfo } from "@/components/orders/shipment-info";
 import { Link } from "@/i18n/navigation";
 import { formatArea } from "@/lib/address";
 import { ApiError, apiGet } from "@/lib/api";
@@ -142,6 +144,21 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
               </li>
             ))}
           </ul>
+          {(s.shipment || s.couponCode) && (
+            <div className="flex flex-wrap items-end justify-between gap-3 border-t px-4 py-3">
+              {s.shipment ? <ShipmentInfo shipment={s.shipment} packedAt={s.packedAt} /> : <span />}
+              {s.couponCode && (
+                <p className="text-sm text-deal" data-testid="order-coupon">
+                  {t("couponUsed", { code: s.couponCode, amount: money(s.totals.coupon, locale) })}
+                </p>
+              )}
+            </div>
+          )}
+          {s.canConfirmReceipt && (
+            <div className="border-t px-4 py-3">
+              <ConfirmReceipt orderId={order.id} sellerOrderId={s.id} storeName={s.storeName} />
+            </div>
+          )}
         </section>
       ))}
 
@@ -157,7 +174,10 @@ async function OrderTotals({ order, locale }: { order: OrderDetailDto; locale: s
   return (
     <dl className="space-y-1">
       <Row label={t("subtotal")} value={money(order.totals.subtotal, locale)} />
-      {order.totals.discount.amount > 0 && <Row label={t("discount")} value={`−${money(order.totals.discount, locale)}`} />}
+      {order.totals.discount.amount - order.totals.coupon.amount > 0 && (
+        <Row label={t("discount")} value={`−${money({ amount: order.totals.discount.amount - order.totals.coupon.amount, currency: "THB" }, locale)}`} />
+      )}
+      {order.totals.coupon.amount > 0 && <Row label={t("coupon")} value={`−${money(order.totals.coupon, locale)}`} />}
       <Row label={t("shipping")} value={order.totals.shipping.amount === 0 ? t("free") : money(order.totals.shipping, locale)} />
       <Row label={t("total")} value={money(order.totals.total, locale)} strong />
       <p className="text-xs text-muted-foreground">{t("vatIncluded", { amount: money(order.totals.vat, locale) })}</p>

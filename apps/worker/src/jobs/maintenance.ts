@@ -1,8 +1,9 @@
 import { Worker } from "bullmq";
 import { sql } from "drizzle-orm";
-import { db, stock } from "@repo/db";
+import { couponUses, db, stock } from "@repo/db";
 import { createQueue, QUEUES, redisConnection } from "@repo/queue";
 import { env } from "../env";
+import { autoDeliverShipments } from "./imports";
 
 /** Guest carts expire 30 days after their last change; removing them cascades to their lines. */
 export async function deleteExpiredGuestCarts(): Promise<number> {
@@ -38,7 +39,7 @@ export const ORDER_GRACE_MINUTES = 60;
 
 /**
  * Cancels orders still unpaid an hour after their time limit (pending_payment → cancelled,
- * payment pending → failed), releasing any stock they still hold.
+ * payment pending → failed), releasing any stock and coupon uses they still hold.
  */
 export async function expireUnpaidOrders(): Promise<number> {
   return db.transaction(async (tx) => {
@@ -49,6 +50,7 @@ export async function expireUnpaidOrders(): Promise<number> {
       for update skip locked`)) as unknown as { id: string }[];
     for (const o of due) {
       await stock.release(tx, o.id);
+      await couponUses.release(tx, o.id);
       await tx.execute(sql`update payments set status = 'failed', updated_at = now() where order_id = ${o.id} and status = 'pending'`);
       await tx.execute(sql`
         update orders set status = 'cancelled', cancelled_at = now(), cancel_reason = 'payment_timeout', updated_at = now()
@@ -62,6 +64,7 @@ const JOBS = {
   "carts.cleanup": { run: deleteExpiredGuestCarts, pattern: "0 3 * * *" },
   "reservations.release": { run: releaseExpiredReservations, pattern: "* * * * *" },
   "orders.expire": { run: expireUnpaidOrders, pattern: "*/15 * * * *" },
+  "shipments.auto_deliver": { run: autoDeliverShipments, pattern: "17 * * * *" },
 } as const;
 
 /**

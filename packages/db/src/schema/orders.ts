@@ -61,6 +61,8 @@ export const checkoutSessions = pgTable(
     addressId: uuid("address_id").references(() => addresses.id, { onDelete: "set null" }),
     /** Chosen shipping code per store id. */
     shipping: jsonb("shipping").$type<Record<string, (typeof SHIPPING_CODES)[number]>>().notNull().default({}),
+    /** Coupon code per store id (Phase 5B); checked again on every quote. */
+    coupons: jsonb("coupons").$type<Record<string, string>>().notNull().default({}),
     status: text("status", { enum: ["open", "completed"] }).notNull().default("open"),
     expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
     ...timestamps,
@@ -145,6 +147,12 @@ export const sellerOrders = pgTable(
     shippingAmount: integer("shipping_amount").notNull(),
     vatAmount: integer("vat_amount").notNull(),
     totalAmount: integer("total_amount").notNull(),
+    /** The store coupon used, if any; its amount is part of discount_amount. */
+    couponCode: text("coupon_code"),
+    couponAmount: integer("coupon_amount").notNull().default(0),
+    packedAt: timestamp("packed_at", { withTimezone: true }),
+    shippedAt: timestamp("shipped_at", { withTimezone: true }),
+    deliveredAt: timestamp("delivered_at", { withTimezone: true }),
     ...timestamps,
   },
   (t) => [
@@ -153,6 +161,11 @@ export const sellerOrders = pgTable(
     check("seller_orders_fulfillment_chk", sql`${t.fulfillmentStatus} in (${inList(FULFILLMENT_STATUSES)})`),
     check("seller_orders_total_chk", sql`${t.totalAmount} = ${t.subtotalAmount} - ${t.discountAmount} + ${t.shippingAmount}`),
     check("seller_orders_amounts_chk", sql`${t.discountAmount} >= 0 and ${t.shippingAmount} >= 0 and ${t.vatAmount} >= 0`),
+    check(
+      "seller_orders_coupon_chk",
+      sql`${t.couponAmount} >= 0 and ${t.couponAmount} <= ${t.discountAmount} and (${t.couponAmount} = 0 or ${t.couponCode} is not null)`,
+    ),
+    index("seller_orders_fulfillment_idx").on(t.storeId, t.fulfillmentStatus, t.createdAt),
   ],
 );
 
@@ -178,6 +191,8 @@ export const orderItems = pgTable(
     lineTotalAmount: integer("line_total_amount").notNull(),
     /** This line's share of the store's included VAT. */
     vatAmount: integer("vat_amount").notNull(),
+    /** This line's share of the store coupon; the line was paid line_total − coupon. */
+    couponAmount: integer("coupon_amount").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -186,6 +201,7 @@ export const orderItems = pgTable(
     check("order_items_price_chk", sql`${t.unitAmount} > 0 and ${t.regularUnitAmount} >= ${t.unitAmount}`),
     check("order_items_line_chk", sql`${t.lineTotalAmount} = ${t.unitAmount} * ${t.quantity} and ${t.discountAmount} = (${t.regularUnitAmount} - ${t.unitAmount}) * ${t.quantity}`),
     check("order_items_vat_chk", sql`${t.vatAmount} >= 0`),
+    check("order_items_coupon_chk", sql`${t.couponAmount} >= 0 and ${t.couponAmount} <= ${t.lineTotalAmount}`),
   ],
 );
 

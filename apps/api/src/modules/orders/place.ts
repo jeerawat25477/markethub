@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { schema, stock } from "@repo/db";
+import { couponUses, schema, stock } from "@repo/db";
 import { sql } from "drizzle-orm";
 import type { PlaceOrderResponse } from "@repo/contracts";
 import { rows, type Tx } from "../cart/queries";
@@ -59,6 +59,7 @@ export async function placeOrder(tx: Tx, userId: string, sessionId: string, urlF
   const held = q.groups.flatMap((g) => g.buyable.map((l) => ({ variantId: l.row.variantId, quantity: l.purchasable })));
   if (!(await stock.reserve(tx, order!.id, held, order!.paymentExpiresAt))) throw new CheckoutError("out_of_stock", 409);
 
+  const couponHolds: couponUses.CouponHold[] = [];
   for (const [i, g] of q.groups.entries()) {
     const s = q.quote.stores[i]!;
     const [sellerOrder] = await tx
@@ -73,10 +74,13 @@ export async function placeOrder(tx: Tx, userId: string, sessionId: string, urlF
         shippingAmount: s.shipping,
         vatAmount: s.vat,
         totalAmount: s.total,
+        couponCode: s.coupon > 0 ? g.coupon!.code : null,
+        couponAmount: s.coupon,
       })
       .returning({ id: schema.sellerOrders.id });
+    if (s.coupon > 0) couponHolds.push({ couponId: g.coupon!.coupon!.id, sellerOrderId: sellerOrder!.id, amount: s.coupon });
     await tx.insert(schema.orderItems).values(
-      s.lines.map(({ line: l, quantity, lineTotal, discount, vat }) => ({
+      s.lines.map(({ line: l, quantity, lineTotal, discount, vat, coupon }) => ({
         sellerOrderId: sellerOrder!.id,
         variantId: l.row.variantId,
         productSlug: l.row.productSlug,
@@ -90,9 +94,14 @@ export async function placeOrder(tx: Tx, userId: string, sessionId: string, urlF
         discountAmount: discount,
         lineTotalAmount: lineTotal,
         vatAmount: vat,
+        couponAmount: coupon,
       })),
     );
   }
+
+  const couponsHeld = await couponUses.hold(tx, order!.id, userId, couponHolds);
+  if (couponsHeld === "unavailable") throw new CheckoutError("coupon_unavailable", 409);
+  if (couponsHeld === "per_user_limit") throw new CheckoutError("coupon_per_user_limit", 409);
 
   const payment = await paymentProvider.createPayment({ orderId: order!.id, number: order!.number, amount: q.quote.total });
   await tx.insert(schema.payments).values({ orderId: order!.id, provider: paymentProvider.name, providerRef: payment.providerRef, amount: q.quote.total });

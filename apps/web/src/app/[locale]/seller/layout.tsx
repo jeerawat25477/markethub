@@ -10,7 +10,7 @@ export default async function SellerLayout({ children }: LayoutProps<"/[locale]/
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-6 md:flex-row">
       {seller ? (
-        <aside className="md:w-48 md:shrink-0">
+        <aside className="md:w-48 md:shrink-0 print:hidden">
           <p className="mb-2 px-3 text-xs font-semibold tracking-wide text-muted-foreground uppercase">{t("center")}</p>
           <SellerNav />
         </aside>

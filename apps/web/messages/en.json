@@ -368,7 +368,7 @@
     "subtotal": "Items",
     "discount": "Flash deal discount",
     "total": "Total",
-    "totalNote": "Shipping and coupons are worked out at checkout",
+    "totalNote": "Shipping is worked out at checkout; per-buyer coupon limits are checked when you order",
     "updateFailed": "Couldn't update your cart. Please try again",
     "errors": {
       "out_of_stock": "Out of stock",
@@ -378,7 +378,8 @@
     "checkout": "Proceed to checkout",
     "checkoutStarting": "Going to checkout…",
     "checkoutBlocked": "Fix the items above before checking out",
-    "checkoutFailed": "Couldn't open checkout. Please try again."
+    "checkoutFailed": "Couldn't open checkout. Please try again.",
+    "coupon": "Store coupons"
   },
   "Wishlist": {
     "title": "Wishlist",
@@ -421,7 +422,8 @@
       "empty": "There is nothing to order",
       "no_address": "Choose or add a delivery address first",
       "price_changed": "A price changed. Go back to the cart to accept the new price",
-      "stock": "An item is sold out or short. Go back to the cart to fix it"
+      "stock": "An item is sold out or short. Go back to the cart to fix it",
+      "coupon_invalid": "A coupon cannot be used right now. Remove or change it to order"
     },
     "errors": {
       "out_of_stock": "An item just sold out. Please check your cart again",
@@ -429,8 +431,11 @@
       "session_closed": "This checkout timed out. Start again from your cart",
       "too_many_orders": "Too many orders in a short time. Please wait a moment",
       "request_in_progress": "Your order is being placed. Please wait",
-      "generic": "Couldn't place the order. Please try again"
-    }
+      "generic": "Couldn't place the order. Please try again",
+      "coupon_unavailable": "That coupon is used up or has expired. Remove it and try again",
+      "coupon_per_user_limit": "You have used that coupon as often as allowed"
+    },
+    "coupon": "Store coupons"
   },
   "MockPay": {
     "metaTitle": "Payment (simulated)",
@@ -496,7 +501,16 @@
     "sku": "SKU {sku}",
     "backToOrders": "All orders",
     "notFoundTitle": "Order not found",
-    "notFoundBody": "This order doesn't exist or belongs to another account."
+    "notFoundBody": "This order doesn't exist or belongs to another account.",
+    "couponUsed": "Coupon {code} saved {amount}",
+    "receive": "I received it",
+    "receiveHint": "Got the whole parcel? Confirm to close the delivery (it closes by itself 7 days after shipping).",
+    "receiveTitle": "Confirm you received it?",
+    "receiveBody": "Confirm the parcel from {store} arrived complete. This cannot be undone.",
+    "receiveCancel": "Not yet",
+    "receiveConfirm": "Yes, received",
+    "received": "Thanks, marked as received",
+    "receiveFailed": "Could not save. Try again"
   },
   "Address": {
     "backToCheckout": "Back to checkout"
@@ -756,7 +770,163 @@
       "upload_failed": "Upload failed. Try again.",
       "cannot_publish": "Not ready to publish yet. See the checklist.",
       "no_variant": "Needs a variant on sale",
-      "no_image": "Needs a picture"
+      "no_image": "Needs a picture",
+      "wrong_state": "That step is not possible now. Refresh and try again",
+      "code_taken": "Your store already has this code",
+      "coupon_in_use": "This coupon has been used, so its value and minimum cannot change (dates and limits can)",
+      "invalid_code": "Codes use A–Z, 0–9 and -, 4–20 characters",
+      "invalid_value": "Fill in the discount for this kind of coupon",
+      "invalid_dates": "The end must be after the start",
+      "below_used": "The limit cannot be below the uses so far"
+    },
+    "navOrders": "Orders",
+    "navCoupons": "Coupons",
+    "navNotifications": "Notifications",
+    "unreadCount": "{count} unread",
+    "ordersWaiting": "Orders waiting for you",
+    "waiting": {
+      "to_pack": "To pack",
+      "to_ship": "To ship"
     }
+  },
+  "Coupon": {
+    "label": "{store} discount code",
+    "placeholder": "Enter code",
+    "apply": "Apply",
+    "applied": "Code {code}",
+    "saves": "Saves {amount}",
+    "remove": "Remove code {code}",
+    "failed": "Could not apply the code. Try again",
+    "issues": {
+      "not_found": "This store has no such code",
+      "inactive": "This code is switched off",
+      "not_started": "This code is not active yet",
+      "expired": "This code has expired",
+      "used_up": "This code has been used up",
+      "per_user_limit": "You have used this code as often as allowed",
+      "min_spend": "Spend {amount} more to use this code"
+    }
+  },
+  "Shipment": {
+    "packed": "Packed",
+    "shipped": "Shipped",
+    "delivered": "Received",
+    "deliveredAuto": "Closed automatically (7 days after shipping)",
+    "track": "Track parcel",
+    "newTab": "(opens in a new tab)",
+    "carrier": {
+      "thailand_post": "Thailand Post",
+      "kerry": "Kerry Express",
+      "flash": "Flash Express",
+      "jt": "J&T Express",
+      "other": "Other carrier"
+    }
+  },
+  "SellerOrders": {
+    "title": "Store orders",
+    "tabs": "Order status",
+    "tab": {
+      "to_pack": "To pack",
+      "to_ship": "To ship",
+      "shipped": "Shipped",
+      "delivered": "Completed",
+      "all": "All"
+    },
+    "search": "Search",
+    "searchPlaceholder": "Order number",
+    "empty": "No orders here",
+    "itemCount": "{count, plural, one {# item} other {# items}}",
+    "paidAt": "Paid {date}",
+    "fulfillment": {
+      "unfulfilled": "To pack",
+      "packed": "To ship",
+      "shipped": "Shipped",
+      "delivered": "Received"
+    },
+    "pages": "Pages",
+    "prev": "Previous",
+    "next": "Next",
+    "pageOf": "Page {page} of {count}",
+    "back": "Back to orders",
+    "shipTo": "Ship to",
+    "method": "Method: {name}",
+    "shipment": "Delivery",
+    "packedOn": "Packed {date}, not shipped yet",
+    "notShipped": "Not packed yet",
+    "items": "Items (packing slip)",
+    "sku": "SKU {sku}",
+    "coupon": "Coupon {code}",
+    "nextPack": "Next: pack the items below, then press \"Packed\"",
+    "nextShip": "Next: ship the parcel and add its tracking number. The buyer gets an email with a tracking link",
+    "pack": "Packed",
+    "ship": "Ship + add tracking",
+    "packedToast": "Marked as packed",
+    "shippedToast": "Shipment saved; the buyer was emailed",
+    "trackingInvalid": "Tracking numbers use letters, digits and -, 6–40 characters",
+    "shipTitle": "Ship",
+    "shipBody": "Pick the carrier and enter the tracking number. It cannot be changed later.",
+    "carrier": "Carrier",
+    "trackingNumber": "Tracking number",
+    "trackingHint": "e.g. EF123456789TH",
+    "cancel": "Cancel",
+    "confirmShip": "Save shipment",
+    "print": "Print packing slip"
+  },
+  "SellerCoupons": {
+    "title": "Store coupons",
+    "create": "Create coupon",
+    "empty": "No coupons yet",
+    "state": {
+      "active": "Active",
+      "scheduled": "Scheduled",
+      "expired": "Expired",
+      "disabled": "Off",
+      "used_up": "Used up"
+    },
+    "percent": "{percent}% off",
+    "percentCapped": "{percent}% off, up to {cap}",
+    "minSpend": "min. {amount}",
+    "used": "Used {used}/{limit}",
+    "usedUnlimited": "Used {used} (no limit)",
+    "perUser": "{count, plural, one {once per buyer} other {# times per buyer}}",
+    "edit": "Edit",
+    "disable": "Switch off",
+    "enable": "Switch on",
+    "saveFailed": "Could not save",
+    "badMoney": "Enter amounts as numbers with up to 2 decimals",
+    "checkFields": "Check the fields and try again",
+    "saved": "Coupon saved",
+    "created": "Coupon created",
+    "editTitle": "Edit coupon {code}",
+    "createTitle": "New coupon",
+    "code": "Code",
+    "codeHint": "A–Z, 0–9 and -, 4–20 characters (lower case becomes upper case)",
+    "lockedNote": "This coupon has been used, so only dates and limits can change",
+    "kind": "Discount type",
+    "kindAmount": "Fixed amount (฿)",
+    "kindPercent": "Percentage",
+    "percentOff": "Percent off",
+    "maxDiscount": "Most off (฿, empty = no cap)",
+    "amountOff": "Amount off (฿)",
+    "minSpendLabel": "Minimum spend in the store (฿)",
+    "startsAt": "Starts",
+    "endsAt": "Ends",
+    "usageLimit": "Total uses",
+    "unlimited": "No limit",
+    "perUserLimit": "Uses per buyer",
+    "save": "Save",
+    "cancel": "Cancel"
+  },
+  "Notifications": {
+    "title": "Notifications",
+    "markAll": "Mark all read",
+    "empty": "No notifications yet",
+    "orderNew": "New paid order {number} ({total})",
+    "stockLow": "Low stock: {title} ({sku}), {count} left",
+    "new": "New",
+    "markRead": "Mark read",
+    "pages": "Pages",
+    "prev": "Previous",
+    "next": "Next"
   }
 }

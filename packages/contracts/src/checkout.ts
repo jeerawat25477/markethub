@@ -2,6 +2,7 @@ import { Type as T, type Static } from "@sinclair/typebox";
 import { AddressDto } from "./account";
 import { CartLine, MAX_CART_LINE_QUANTITY } from "./cart";
 import { LocalizedText, MoneyDto, StoreRef } from "./catalog";
+import { AppliedCouponDto } from "./coupons";
 
 export const ShippingCode = T.Union([T.Literal("standard"), T.Literal("express")]);
 export type ShippingCode = Static<typeof ShippingCode>;
@@ -27,6 +28,8 @@ export const UpdateCheckoutBody = T.Object(
   {
     addressId: T.Optional(T.String({ format: "uuid" })),
     shipping: T.Optional(T.Object({ storeId: T.String({ format: "uuid" }), code: ShippingCode }, { additionalProperties: false })),
+    /** A store coupon code, or null to remove it. */
+    coupon: T.Optional(T.Object({ storeId: T.String({ format: "uuid" }), code: T.Union([T.String({ minLength: 1, maxLength: 40 }), T.Null()]) }, { additionalProperties: false })),
   },
   { additionalProperties: false, minProperties: 1 },
 );
@@ -48,8 +51,10 @@ export type ShippingOptionDto = Static<typeof ShippingOptionDto>;
 export const Totals = T.Object({
   itemCount: T.Integer(),
   subtotal: MoneyDto,
-  /** Flash-deal savings. */
+  /** Flash-deal savings plus store coupons. */
   discount: MoneyDto,
+  /** The store-coupon part of `discount`. */
+  coupon: MoneyDto,
   shipping: MoneyDto,
   /** VAT 7% already included in `total`. */
   vat: MoneyDto,
@@ -63,6 +68,7 @@ export const CheckoutGroup = T.Object({
   lines: T.Array(CartLine),
   shippingOptions: T.Array(ShippingOptionDto),
   shippingCode: ShippingCode,
+  coupon: T.Union([AppliedCouponDto, T.Null()]),
   totals: Totals,
 });
 export type CheckoutGroup = Static<typeof CheckoutGroup>;
@@ -72,8 +78,15 @@ export type CheckoutGroup = Static<typeof CheckoutGroup>;
  * - empty: nothing to buy · no_address: no delivery address chosen
  * - price_changed: a price changed and the shopper has not seen it (acknowledge in the cart)
  * - stock: a line is out of stock, withdrawn or above the stock left
+ * - coupon_invalid: a store coupon gives nothing now (remove or change it)
  */
-export const CheckoutBlocker = T.Union([T.Literal("empty"), T.Literal("no_address"), T.Literal("price_changed"), T.Literal("stock")]);
+export const CheckoutBlocker = T.Union([
+  T.Literal("empty"),
+  T.Literal("no_address"),
+  T.Literal("price_changed"),
+  T.Literal("stock"),
+  T.Literal("coupon_invalid"),
+]);
 export type CheckoutBlocker = Static<typeof CheckoutBlocker>;
 
 export const CheckoutDto = T.Object({
@@ -108,5 +121,7 @@ export const CHECKOUT_ERRORS = [
   "request_in_progress",
   "too_many_orders",
   "unknown_shipping",
+  "coupon_unavailable",
+  "coupon_per_user_limit",
 ] as const;
 export type CheckoutError = (typeof CHECKOUT_ERRORS)[number];

@@ -10,3 +10,6 @@ export * from "./orders";
 export * from "./seller";
 export * from "./seller-catalog";
 export * from "./csv";
+export * from "./coupons";
+export * from "./shipping";
+export * from "./seller-orders";

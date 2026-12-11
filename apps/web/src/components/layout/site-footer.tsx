@@ -7,7 +7,7 @@ export function SiteFooter() {
   const t = useTranslations("Footer");
   const th = useTranslations("Help");
   return (
-    <footer className="bg-header-muted text-sm text-header-foreground/80">
+    <footer className="bg-header-muted text-sm text-header-foreground/80 print:hidden">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6 px-4 py-6 md:flex-row md:justify-between">
         <div className="flex flex-col gap-1">
           <p className="font-semibold text-header-foreground">{brand.company.legalName}</p>

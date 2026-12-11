@@ -19,6 +19,23 @@ export async function runCatalogImport(data: CatalogImportJob) {
   return answer as { status: string };
 }
 
+/**
+ * Marks parcels shipped more than 7 days ago as delivered, through the API (the order
+ * rules live there). Scheduled hourly by the maintenance worker; returns how many.
+ */
+export async function autoDeliverShipments(): Promise<number> {
+  const body = JSON.stringify({});
+  const res = await fetch(`${env.API_INTERNAL_URL}/api/internal/jobs/auto-deliver`, {
+    method: "POST",
+    headers: { "content-type": "application/json", [SIGNATURE_HEADER]: signWebhook(env.INTERNAL_JOB_SECRET, body) },
+    body,
+    signal: AbortSignal.timeout(60_000),
+  });
+  const answer = (await res.json().catch(() => null)) as { delivered?: number } | null;
+  if (!res.ok) throw new Error(`auto-deliver answered ${res.status} ${JSON.stringify(answer)}`);
+  return answer?.delivered ?? 0;
+}
+
 export function startImportsWorker() {
   const worker = new Worker(QUEUES.imports, (job) => runCatalogImport(assertPayload(CatalogImportJob, job.data)), {
     connection: redisConnection(env.REDIS_URL),

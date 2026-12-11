@@ -1,9 +1,10 @@
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import {
   CheckoutCreated,
   CheckoutDto,
   CheckoutErrorResponse,
   CheckoutIdParams,
+  CouponErrorResponse,
   CreateCheckoutBody,
   ErrorResponse,
   UpdateCheckoutBody,
@@ -11,6 +12,7 @@ import {
 import { storage } from "../../lib/services";
 import { authPlugin } from "../../lib/session";
 import { listAddresses } from "../account/queries";
+import { CouponRejected } from "../coupons/resolve";
 import * as q from "./queries";
 
 const urlFor = (key: string) => storage.publicUrl(key);
@@ -21,6 +23,7 @@ export async function checkoutGuarded<T>(run: () => Promise<T>, status: (code: n
     return await run();
   } catch (err) {
     if (err instanceof q.CheckoutError) return status(err.status as never, { error: err.code, ...(err.blockers ? { blockers: err.blockers } : {}) } as never) as never;
+    if (err instanceof CouponRejected) return status(422 as never, { error: "coupon_rejected", reason: err.reason } as never) as never;
     throw err;
   }
 }
@@ -30,7 +33,7 @@ const view = async (userId: string, id: string) => {
   return q.toCheckoutDto(await q.buildQuote(session, urlFor), await listAddresses(userId));
 };
 
-const errors = { 401: ErrorResponse, 404: ErrorResponse, 409: CheckoutErrorResponse, 422: ErrorResponse };
+const errors = { 401: ErrorResponse, 404: ErrorResponse, 409: CheckoutErrorResponse, 422: t.Union([ErrorResponse, CouponErrorResponse]) };
 
 /** Checkout of the signed-in user: the whole cart, or one variant (Buy Now). */
 export const checkoutRoutes = new Elysia({ prefix: "/api/checkout" })

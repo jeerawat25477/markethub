@@ -1,5 +1,6 @@
 import { Type as T, type Static } from "@sinclair/typebox";
 import { ImageDto, LocalizedText, MoneyDto, StoreRef } from "./catalog";
+import { AppliedCouponDto } from "./coupons";
 
 /** Most of one variant a cart line may hold; stock may lower it further. */
 export const MAX_CART_LINE_QUANTITY = 10;
@@ -39,7 +40,13 @@ export const CartLine = T.Object({
 });
 export type CartLine = Static<typeof CartLine>;
 
-export const CartGroup = T.Object({ store: StoreRef, lines: T.Array(CartLine) });
+export const CartGroup = T.Object({
+  storeId: T.String(),
+  store: StoreRef,
+  lines: T.Array(CartLine),
+  /** The store coupon the shopper entered, if any. Per-buyer limits are checked at checkout. */
+  coupon: T.Union([AppliedCouponDto, T.Null()]),
+});
 
 export const CartSummary = T.Object({
   /** Units that can be bought now. */
@@ -47,6 +54,8 @@ export const CartSummary = T.Object({
   subtotal: MoneyDto,
   /** Flash-deal savings. */
   discount: MoneyDto,
+  /** Store coupons. */
+  coupon: MoneyDto,
   total: MoneyDto,
 });
 

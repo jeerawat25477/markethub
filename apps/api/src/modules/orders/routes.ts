@@ -1,5 +1,18 @@
 import { Elysia } from "elysia";
-import { CheckoutErrorResponse, ErrorResponse, OrderDetailDto, OrderIdParams, OrderList, OrderListQuery, PlaceOrderBody, PlaceOrderResponse } from "@repo/contracts";
+import {
+  CheckoutErrorResponse,
+  ErrorResponse,
+  OrderDetailDto,
+  OrderIdParams,
+  OrderList,
+  OrderListQuery,
+  PlaceOrderBody,
+  PlaceOrderResponse,
+  ReceivedParams,
+} from "@repo/contracts";
+import { db } from "@repo/db";
+import { guarded } from "../../lib/errors";
+import { confirmReceipt } from "./fulfillment";
 import { IdempotencyError, idempotent } from "../../lib/idempotency";
 import { storage } from "../../lib/services";
 import { authPlugin } from "../../lib/session";
@@ -42,5 +55,15 @@ export const orderRoutes = new Elysia({ prefix: "/api/orders" })
         "/:id",
         async ({ user, params, status }) => (await q.getOrder(user.id, params.id, urlFor)) ?? status(404, { error: "not_found" }),
         { params: OrderIdParams, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse } },
+      )
+      // The buyer confirms a parcel arrived (shipped → delivered)
+      .post(
+        "/:id/seller-orders/:sellerOrderId/received",
+        ({ user, params, status }) =>
+          guarded(async () => {
+            await db.transaction((tx) => confirmReceipt(tx, user.id, params.id, params.sellerOrderId));
+            return (await q.getOrder(user.id, params.id, urlFor))!;
+          }, status),
+        { params: ReceivedParams, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse } },
       ),
   );

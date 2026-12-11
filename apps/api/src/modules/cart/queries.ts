@@ -1,6 +1,7 @@
 import { db, schema } from "@repo/db";
 import { type SQL, and, eq, sql } from "drizzle-orm";
-import { cartSummary, effectivePrice, lineState, MAX_LINE_QUANTITY } from "../pricing";
+import { cartSummary, couponDiscount, effectivePrice, lineState, MAX_LINE_QUANTITY } from "../pricing";
+import { couponDto, type ResolvedCoupon, ruleOf } from "../coupons/resolve";
 import { GUEST_CART_DAYS } from "./token";
 
 /**
@@ -172,17 +173,52 @@ export function priceLine(r: LineRow, urlFor: (key: string) => string) {
   };
 }
 
-/** Lines priced now, grouped by store, with totals. `urlFor` turns a storage key into a URL. */
-export function toCart(lines: LineRow[], urlFor: (key: string) => string) {
-  const groups = new Map<string, { store: { slug: string; name: string }; lines: ReturnType<typeof priceLine>["dto"][] }>();
+/**
+ * Lines priced now, grouped by store, with totals. `urlFor` turns a storage key into a
+ * URL; `coupons` are the stores' chosen coupons (resolved without a buyer, so per-buyer
+ * limits wait for checkout). A coupon counts against the store's buyable items.
+ */
+export function toCart(lines: LineRow[], urlFor: (key: string) => string, coupons: Map<string, ResolvedCoupon> = new Map()) {
+  type Group = { storeId: string; store: { slug: string; name: string }; lines: ReturnType<typeof priceLine>["dto"][]; items: number };
+  const groups = new Map<string, Group>();
   const priced = lines.map((r) => priceLine(r, urlFor));
   lines.forEach((r, i) => {
-    const group = groups.get(r.storeSlug) ?? { store: { slug: r.storeSlug, name: r.storeName }, lines: [] };
+    const group = groups.get(r.storeId) ?? { storeId: r.storeId, store: { slug: r.storeSlug, name: r.storeName }, lines: [], items: 0 };
     group.lines.push(priced[i]!.dto);
-    groups.set(r.storeSlug, group);
+    group.items += priced[i]!.unitAmount * priced[i]!.purchasable;
+    groups.set(r.storeId, group);
+  });
+  let couponTotal = 0;
+  const out = [...groups.values()].map(({ items, ...g }) => {
+    const chosen = coupons.get(g.storeId);
+    const rule = ruleOf(chosen);
+    const result = rule ? couponDiscount(rule, items) : { amount: 0 };
+    const amount = "amount" in result ? result.amount : 0;
+    couponTotal += amount;
+    return { ...g, coupon: couponDto(chosen, { coupon: amount, couponIssue: "reason" in result ? result : null }) };
   });
   const hasIssues = priced.some((l) => l.priceChanged || !l.stockOk);
-  return { groups: [...groups.values()], summary: cartSummary(priced), hasIssues };
+  const summary = cartSummary(priced);
+  return {
+    groups: out,
+    summary: { ...summary, coupon: { amount: couponTotal, currency: "THB" as const }, total: { amount: summary.total.amount - couponTotal, currency: "THB" as const } },
+    hasIssues,
+  };
+}
+
+/** Coupon code per store id saved on the cart. */
+export async function cartCoupons(cartId: string, ex: Executor = db): Promise<Record<string, string>> {
+  const [row] = await rows<{ coupons: Record<string, string> }>(sql`select coupons from carts where id = ${cartId}`, ex);
+  return row?.coupons ?? {};
+}
+
+/** Saves (or with null removes) a store's coupon code on the cart. */
+export async function setCartCoupon(cartId: string, storeId: string, code: string | null) {
+  await db.execute(
+    code === null
+      ? sql`update carts set coupons = coupons - ${storeId}::text, updated_at = now() where id = ${cartId}`
+      : sql`update carts set coupons = coupons || jsonb_build_object(${storeId}::text, ${code}::text), updated_at = now() where id = ${cartId}`,
+  );
 }
 
 export async function countItems(cartId: string | null): Promise<number> {
@@ -269,6 +305,8 @@ export async function mergeGuestCart(userId: string, guestHash: string): Promise
       returning id`,
       tx,
     );
+    // Coupons: the member's own choice wins for a store; the guest's fills the gaps
+    await tx.execute(sql`update carts m set coupons = g.coupons || m.coupons from carts g where m.id = ${memberId} and g.id = ${guestId}`);
     await tx.delete(schema.carts).where(eq(schema.carts.id, guestId));
     return merged.length;
   });

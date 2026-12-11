@@ -26,14 +26,30 @@ import {
   UpdateStoreBody,
   UpdateVariantBody,
   VariantIdParams,
+  CouponIdParams,
+  CreateCouponBody,
+  SellerCouponDto,
+  SellerCouponList,
+  SellerOrderDetail,
+  SellerOrderIdParams,
+  SellerOrderList,
+  SellerOrderListQuery,
+  ShipOrderBody,
+  UpdateCouponBody,
 } from "@repo/contracts";
+import { db } from "@repo/db";
 import { guarded } from "../../lib/errors";
 import { authPlugin } from "../../lib/session";
+import { storage } from "../../lib/services";
+import * as fulfillment from "../orders/fulfillment";
+import * as coupons from "./coupons";
 import * as imports from "./imports";
+import * as orders from "./orders";
 import * as media from "./media";
 import * as products from "./products";
 import { getStore, overview, sellerContext, sellerMeta, updateStore } from "./store";
 
+const urlFor = (key: string) => storage.publicUrl(key);
 const errors = { 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse };
 
 /** Seller Center API: the caller's own store only (store_members), `store:manage` permission. */
@@ -158,5 +174,49 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
         "/variants/:variantId/stock",
         ({ user, params, body, status }) => guarded(async () => products.adjustStock(await sellerContext(user.id, true), params.variantId, body), status),
         { params: VariantIdParams, body: AdjustStockBody, response: { 200: SellerProductDetail, ...errors } },
+      )
+      // ---- Orders ----
+      .get(
+        "/orders",
+        ({ user, query, status }) =>
+          guarded(async () => orders.listOrders(await sellerContext(user.id, false), { ...query, page: Math.floor(query.page ?? 1) }), status),
+        { query: SellerOrderListQuery, response: { 200: SellerOrderList, ...errors } },
+      )
+      .get("/orders/:id", ({ user, params, status }) => guarded(async () => orders.getOrder(await sellerContext(user.id, false), params.id, urlFor), status), {
+        params: SellerOrderIdParams,
+        response: { 200: SellerOrderDetail, ...errors },
+      })
+      .post(
+        "/orders/:id/pack",
+        ({ user, params, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, true);
+            await db.transaction((tx) => fulfillment.pack(tx, ctx.storeId, { type: "user", id: user.id }, params.id));
+            return orders.getOrder(ctx, params.id, urlFor);
+          }, status),
+        { params: SellerOrderIdParams, response: { 200: SellerOrderDetail, ...errors } },
+      )
+      .post(
+        "/orders/:id/ship",
+        ({ user, params, body, status }) =>
+          guarded(async () => {
+            const ctx = await sellerContext(user.id, true);
+            await db.transaction((tx) => fulfillment.ship(tx, ctx.storeId, { type: "user", id: user.id }, params.id, body.carrier, body.trackingNumber));
+            return orders.getOrder(ctx, params.id, urlFor);
+          }, status),
+        { params: SellerOrderIdParams, body: ShipOrderBody, response: { 200: SellerOrderDetail, ...errors } },
+      )
+      // ---- Coupons ----
+      .get("/coupons", ({ user, status }) => guarded(async () => coupons.listCoupons(await sellerContext(user.id, false)), status), {
+        response: { 200: SellerCouponList, ...errors },
+      })
+      .post("/coupons", ({ user, body, status }) => guarded(async () => coupons.createCoupon(await sellerContext(user.id, true), body), status), {
+        body: CreateCouponBody,
+        response: { 200: SellerCouponDto, ...errors },
+      })
+      .patch(
+        "/coupons/:id",
+        ({ user, params, body, status }) => guarded(async () => coupons.updateCoupon(await sellerContext(user.id, true), params.id, body), status),
+        { params: CouponIdParams, body: UpdateCouponBody, response: { 200: SellerCouponDto, ...errors } },
       ),
   );

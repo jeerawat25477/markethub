@@ -78,6 +78,13 @@
       "when": 1796914180830,
       "tag": "0010_nasty_supreme_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796959306392,
+      "tag": "0011_lively_bullseye",
+      "breakpoints": true
     }
   ]
 }

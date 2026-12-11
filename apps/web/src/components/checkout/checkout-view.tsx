@@ -6,6 +6,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import type { CheckoutDto, PlaceOrderResponse, ShippingCode, UpdateCheckoutBody } from "@repo/contracts";
 import { ProductImage } from "@/components/catalog/product-image";
+import { attemptOf, CouponBox } from "@/components/coupons/coupon-box";
 import { Link } from "@/i18n/navigation";
 import { formatArea } from "@/lib/address";
 import { optionsLabel } from "@/lib/cart";
@@ -14,7 +15,15 @@ import { apiSend, safeRedirectUrl } from "@/lib/client-api";
 import { useHydrated } from "@/lib/use-hydrated";
 import { cn } from "@/lib/utils";
 
-const ERROR_CODES = ["out_of_stock", "blocked", "session_closed", "too_many_orders", "request_in_progress"] as const;
+const ERROR_CODES = [
+  "out_of_stock",
+  "blocked",
+  "session_closed",
+  "too_many_orders",
+  "request_in_progress",
+  "coupon_unavailable",
+  "coupon_per_user_limit",
+] as const;
 
 /**
  * Address, delivery per store, items and totals, all from the API's quote. "Place order"
@@ -172,6 +181,19 @@ export function CheckoutView({ initial }: { initial: CheckoutDto }) {
                 ))}
               </div>
             </fieldset>
+            <div className="mt-3 border-t pt-3">
+              <CouponBox
+                storeName={g.store.name}
+                coupon={g.coupon}
+                disabled={saving || placing}
+                onApply={async (code) => {
+                  const res = await apiSend<CheckoutDto>("PATCH", `/api/checkout/sessions/${checkout.id}`, { coupon: { storeId: g.storeId, code } });
+                  if (res.data) setCheckout(res.data);
+                  return attemptOf(res);
+                }}
+                onRemove={() => update({ coupon: { storeId: g.storeId, code: null } })}
+              />
+            </div>
           </section>
         ))}
       </div>
@@ -182,8 +204,16 @@ export function CheckoutView({ initial }: { initial: CheckoutDto }) {
         </h2>
         <dl className="mt-3 space-y-2 text-sm">
           <Row label={t("subtotal")} value={money(checkout.totals.subtotal, locale)} testId="checkout-subtotal" />
-          {checkout.totals.discount.amount > 0 && (
-            <Row label={t("discount")} value={`−${money(checkout.totals.discount, locale)}`} className="text-deal" testId="checkout-discount" />
+          {checkout.totals.discount.amount - checkout.totals.coupon.amount > 0 && (
+            <Row
+              label={t("discount")}
+              value={`−${money({ amount: checkout.totals.discount.amount - checkout.totals.coupon.amount, currency: "THB" }, locale)}`}
+              className="text-deal"
+              testId="checkout-discount"
+            />
+          )}
+          {checkout.totals.coupon.amount > 0 && (
+            <Row label={t("coupon")} value={`−${money(checkout.totals.coupon, locale)}`} className="text-deal" testId="checkout-coupon" amount={checkout.totals.coupon.amount} />
           )}
           <Row
             label={t("shipping")}

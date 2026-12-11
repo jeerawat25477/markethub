@@ -2,8 +2,9 @@ import { db, schema } from "@repo/db";
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
 import type { AddressDto, CheckoutBlocker, CheckoutDto, CreateCheckoutBody, ShippingCode, ShippingOptionDto, Totals } from "@repo/contracts";
 import { findAddress, listAddresses } from "../account/queries";
-import { type Executor, findCartId, type LineRow, loadLines, loadSingleLine, priceLine, rows } from "../cart/queries";
+import { cartCoupons, type Executor, findCartId, type LineRow, loadLines, loadSingleLine, priceLine, rows } from "../cart/queries";
 import { quoteOrder, shippingFee } from "../pricing";
+import { checkTypedCode, couponDto, resolveCoupons, ruleOf } from "../coupons/resolve";
 
 /** A checkout page stays usable this long; placing the order needs an open session. */
 export const SESSION_TTL_MINUTES = 60;
@@ -14,7 +15,9 @@ export type CheckoutErrorCode =
   | "blocked"
   | "out_of_stock"
   | "too_many_orders"
-  | "unknown_shipping";
+  | "unknown_shipping"
+  | "coupon_unavailable"
+  | "coupon_per_user_limit";
 
 export class CheckoutError extends Error {
   constructor(
@@ -37,6 +40,9 @@ export async function createSession(userId: string, body: CreateCheckoutBody): P
     if (!variant) throw new CheckoutError("not_found", 404);
   }
   const [address] = await listAddresses(userId); // default first
+  // From the cart, the coupons chosen there come along (checked again on every quote)
+  const cartId = body.source === "cart" ? await findCartId({ userId }) : null;
+  const coupons = cartId ? await cartCoupons(cartId) : {};
   const [row] = await db
     .insert(schema.checkoutSessions)
     .values({
@@ -45,6 +51,7 @@ export async function createSession(userId: string, body: CreateCheckoutBody): P
       buyNowVariantId: body.source === "buy_now" ? body.variantId : null,
       buyNowQuantity: body.source === "buy_now" ? body.quantity : null,
       addressId: address?.id ?? null,
+      coupons,
       expiresAt: sql`now() + make_interval(mins => ${SESSION_TTL_MINUTES})`,
     })
     .returning({ id: schema.checkoutSessions.id });
@@ -55,7 +62,7 @@ export async function createSession(userId: string, body: CreateCheckoutBody): P
 export async function getSession(userId: string, id: string, ex: Executor = db, lock = false): Promise<Session> {
   const [row] = await rows<Session & { open: boolean }>(
     sql`select id, user_id as "userId", source, buy_now_variant_id as "buyNowVariantId", buy_now_quantity as "buyNowQuantity",
-          address_id as "addressId", shipping, status, expires_at as "expiresAt", created_at as "createdAt", updated_at as "updatedAt",
+          address_id as "addressId", shipping, coupons, status, expires_at as "expiresAt", created_at as "createdAt", updated_at as "updatedAt",
           (status = 'open' and expires_at > now()) as open
         from checkout_sessions where id = ${id} and user_id = ${userId} ${lock ? sql`for update` : sql``}`,
     ex,
@@ -106,12 +113,16 @@ export async function buildQuote(session: Session, urlFor: (key: string) => stri
   }
   const methods = await methodsFor([...stores.keys()], ex);
 
+  const storeIds = new Set(stores.keys());
+  const chosen = Object.fromEntries(Object.entries(session.coupons ?? {}).filter(([storeId]) => storeIds.has(storeId)));
+  const coupons = await resolveCoupons(chosen, session.userId, ex);
+
   const groups = [...stores.values()].map((s) => {
     const options = methods.get(s.storeId) ?? [];
     const chosen = options.find((m) => m.code === session.shipping[s.storeId]) ?? options[0];
     if (!chosen) throw new Error(`No shipping method for store ${s.storeId}`);
     const buyable = s.lines.filter((l) => l.purchasable > 0);
-    return { ...s, options, chosen, buyable };
+    return { ...s, options, chosen, buyable, coupon: coupons.get(s.storeId) };
   });
 
   const quote = quoteOrder(
@@ -119,6 +130,7 @@ export async function buildQuote(session: Session, urlFor: (key: string) => stri
       lines: g.buyable.map((l) => ({ quantity: l.purchasable, unitAmount: l.unitAmount, regularAmount: l.regularAmount, line: l })),
       // A store with nothing buyable ships nothing
       shipping: g.buyable.length ? g.chosen : { feeAmount: 0, freeThresholdAmount: null },
+      coupon: ruleOf(g.coupon),
     })),
   );
 
@@ -129,16 +141,18 @@ export async function buildQuote(session: Session, urlFor: (key: string) => stri
   if (!address) blockers.push("no_address");
   if (priced.some((l) => l.priceChanged)) blockers.push("price_changed");
   if (priced.some((l) => !l.stockOk)) blockers.push("stock");
+  if (groups.some((g, i) => g.coupon && (g.coupon.issue || quote.stores[i]!.couponIssue))) blockers.push("coupon_invalid");
 
   return { session, groups, quote, address, blockers };
 }
 
 export type Quote = Awaited<ReturnType<typeof buildQuote>>;
 
-const totals = (t: { subtotal: number; discount: number; shipping: number; vat: number; total: number }, itemCount: number): Totals => ({
+const totals = (t: { subtotal: number; discount: number; coupon: number; shipping: number; vat: number; total: number }, itemCount: number): Totals => ({
   itemCount,
   subtotal: money(t.subtotal),
   discount: money(t.discount),
+  coupon: money(t.coupon),
   shipping: money(t.shipping),
   vat: money(t.vat),
   total: money(t.total),
@@ -168,6 +182,7 @@ export function toCheckoutDto(q: Quote, addresses: AddressDto[]): CheckoutDto {
         lines: g.lines.map((l) => l.dto),
         shippingOptions,
         shippingCode: g.chosen.code,
+        coupon: couponDto(g.coupon, s),
         totals: totals(s, s.lines.reduce((a, l) => a + l.quantity, 0)),
       };
     }),
@@ -177,8 +192,13 @@ export function toCheckoutDto(q: Quote, addresses: AddressDto[]): CheckoutDto {
   };
 }
 
-export async function updateSession(userId: string, id: string, change: { addressId?: string; shipping?: { storeId: string; code: ShippingCode } }) {
+export async function updateSession(
+  userId: string,
+  id: string,
+  change: { addressId?: string; shipping?: { storeId: string; code: ShippingCode }; coupon?: { storeId: string; code: string | null } },
+) {
   await getSession(userId, id);
+  const couponCode = change.coupon?.code ? await checkTypedCode(change.coupon.storeId, change.coupon.code, userId, db) : null;
   if (change.addressId && !(await findAddress(userId, change.addressId))) throw new CheckoutError("not_found", 404);
   if (change.shipping) {
     const options = (await methodsFor([change.shipping.storeId], db)).get(change.shipping.storeId) ?? [];
@@ -190,6 +210,14 @@ export async function updateSession(userId: string, id: string, change: { addres
       ...(change.addressId ? { addressId: change.addressId } : {}),
       ...(change.shipping
         ? { shipping: sql`${schema.checkoutSessions.shipping} || jsonb_build_object(${change.shipping.storeId}::text, ${change.shipping.code}::text)` }
+        : {}),
+      ...(change.coupon
+        ? {
+            coupons:
+              couponCode === null
+                ? sql`${schema.checkoutSessions.coupons} - ${change.coupon.storeId}::text`
+                : sql`${schema.checkoutSessions.coupons} || jsonb_build_object(${change.coupon.storeId}::text, ${couponCode}::text)`,
+          }
         : {}),
     })
     .where(and(eq(schema.checkoutSessions.id, id), eq(schema.checkoutSessions.userId, userId)));

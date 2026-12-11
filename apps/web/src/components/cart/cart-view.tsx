@@ -13,6 +13,7 @@ import { money } from "@/lib/catalog";
 import { apiSend } from "@/lib/client-api";
 import { cn } from "@/lib/utils";
 import { useStartCheckout } from "@/components/checkout/use-start-checkout";
+import { attemptOf, CouponBox } from "@/components/coupons/coupon-box";
 import { useCart } from "./cart-provider";
 
 const iconButton =
@@ -156,6 +157,23 @@ export function CartView({ initial }: { initial: CartDto }) {
                 </li>
               ))}
             </ul>
+            <div className="border-t p-4">
+              <CouponBox
+                storeName={group.store.name}
+                coupon={group.coupon}
+                disabled={busy !== null}
+                onApply={async (code) => {
+                  const res = await apiSend<CartDto>("PUT", "/api/cart/coupons", { storeId: group.storeId, code });
+                  if (res.data) setCart(res.data);
+                  return attemptOf(res);
+                }}
+                onRemove={async () => {
+                  const res = await apiSend<CartDto>("DELETE", `/api/cart/coupons/${group.storeId}`);
+                  if (res.data) setCart(res.data);
+                  else toast.error(t("updateFailed"));
+                }}
+              />
+            </div>
           </section>
         ))}
       </div>
@@ -175,6 +193,12 @@ export function CartView({ initial }: { initial: CartDto }) {
             <div className="flex justify-between text-deal">
               <dt>{t("discount")}</dt>
               <dd data-testid="summary-discount">−{money(cart.summary.discount, locale)}</dd>
+            </div>
+          )}
+          {cart.summary.coupon.amount > 0 && (
+            <div className="flex justify-between text-deal">
+              <dt>{t("coupon")}</dt>
+              <dd data-testid="summary-coupon">−{money(cart.summary.coupon, locale)}</dd>
             </div>
           )}
           <div className="flex justify-between border-t pt-2 text-base font-semibold">

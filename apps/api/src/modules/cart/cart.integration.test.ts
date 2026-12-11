@@ -159,6 +159,7 @@ describe.skipIf(!enabled)("prices and stock are checked on every read", () => {
       itemCount: 3,
       subtotal: { amount: deal!.price * 2 + plainPrice, currency: "THB" },
       discount: { amount: (deal!.price - deal!.dealAmount) * 2, currency: "THB" },
+      coupon: { amount: 0, currency: "THB" },
       total: { amount: deal!.dealAmount * 2 + plainPrice, currency: "THB" },
     });
   });

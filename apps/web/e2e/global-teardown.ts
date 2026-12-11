@@ -5,7 +5,8 @@ import postgres from "postgres";
  * Removes the accounts E2E created (…@example.test). Their orders go first (orders keep
  * users from being deleted); sessions, addresses and carts cascade. Stock still held for
  * unpaid orders is released first, with a movement, so the inventory history still adds up.
- * Stores opened by test sellers go with their products (files stay in the dev bucket).
+ * Coupon uses of those orders are given back. Stores opened by test sellers go with their
+ * products and coupons (files stay in the dev bucket); notifications go with the users.
  */
 export default async function globalTeardown() {
   if (!process.env.DATABASE_URL) {
@@ -31,6 +32,12 @@ export default async function globalTeardown() {
         await tx`insert into inventory_movements (variant_id, delta_on_hand, delta_reserved, reason, order_id, note)
           values (${r.variant_id}, 0, ${-r.quantity}, 'release', ${r.order_id}, 'e2e teardown')`;
       }
+      // Coupon uses of these orders give their slot back (redemptions go with the orders)
+      await tx`
+        update coupons c set used_count = c.used_count - r.n
+        from (select coupon_id, count(*)::int as n from coupon_redemptions
+              where order_id in (${orders}) and status in ('reserved', 'redeemed') group by coupon_id) r
+        where c.id = r.coupon_id`;
       await tx`delete from payment_events where payment_id in (${payments})`;
       await tx`delete from refunds where payment_id in (${payments})`;
       await tx`delete from payments where order_id in (${orders})`;

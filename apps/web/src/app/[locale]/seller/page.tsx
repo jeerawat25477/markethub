@@ -41,6 +41,16 @@ export default async function SellerOverviewPage() {
           {t("suspended")}
         </p>
       ) : null}
+      <ul className="grid gap-3 sm:grid-cols-2" aria-label={t("ordersWaiting")}>
+        {(["to_pack", "to_ship"] as const).map((tab) => (
+          <li key={tab}>
+            <Link href={{ pathname: "/seller/orders", query: { tab } }} className="block rounded-lg border bg-surface p-4 hover:shadow-sm" data-testid={`waiting-${tab}`}>
+              <span className="text-3xl font-semibold">{tab === "to_pack" ? data.orders.toPack : data.orders.toShip}</span>
+              <span className="mt-1 block text-sm text-muted-foreground">{t(`waiting.${tab}`)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
       <ul className="grid gap-3 sm:grid-cols-3">
         {counts.map(({ key, n }) => (
           <li key={key}>

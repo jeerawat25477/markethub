@@ -12,3 +12,4 @@ export const db = drizzle(client, { schema });
 export { schema };
 export * from "./search";
 export * as stock from "./stock";
+export * as couponUses from "./coupon-uses";

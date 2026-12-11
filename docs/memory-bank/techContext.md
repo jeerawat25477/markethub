@@ -82,6 +82,10 @@
 - **sharp ใน worker:** bundle ด้วย `--external sharp` แล้ว Docker runner ติดตั้ง `sharp` ให้ platform ของ image (alpine) · รูป PNG ที่เขียน byte เองมัก CRC ผิด ให้สร้าง fixture ด้วย sharp
 - **`bun run test:integration <filter>`:** filter เป็น substring ของ path คำว่า `seller` จะไปจับ `apps/web/e2e/seller.spec.ts` (Playwright) ด้วย ใช้ `seller.integration`
 - **E2E กับร้านของผู้ขาย:** teardown ลบสินค้า → media → ร้านของ user `e2e-…` ก่อนลบ user (products → stores เป็น `restrict`) ไฟล์ใน dev bucket ยังค้าง
+- **TypeBox union จาก array:** `t.Union(ARR.map((x) => t.Literal(x)))` ได้ type `never` ทำให้ handler ของ route type พัง ให้เขียน literal ทีละตัว (`CouponIssueReason`, `Carrier`) · ไม่มี `t.Numeric` ใน contracts ใช้ `t.Number` (query string แปลงให้เอง)
+- **`guarded()` ใน route ที่ตอบได้หลาย status:** ส่ง `status` เป็น `(code: never, body: never) => never` ไม่งั้น TS จำกัด status ไว้แค่ที่เคยประกาศ (เช่น 404|409) แล้ว 422 ใหม่ไม่ผ่าน
+- **E2E ที่นับอีเมลของผู้ขาย:** ผู้ขายได้อีเมลยืนยันตอนสมัครด้วย ให้กรองด้วยหัวเรื่องที่มีเลขออเดอร์
+- **dev API ขึ้นช้ากว่า 60 วิ ครั้งแรก** (webServer ของ Playwright timeout) ให้ start `dev:api`/`dev:worker`/`dev:web` เองก่อน Playwright จะ reuse
 - **Playwright `getByLabel`** จับแบบ substring: "จำนวน" ไปเจอ select ที่มีตัวเลือก "ตั้งจำนวนใหม่" ด้วย ใช้ `{ exact: true }`
 
 ## บัญชีและ secret

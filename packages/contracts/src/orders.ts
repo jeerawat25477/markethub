@@ -3,6 +3,7 @@ import { GeoArea } from "./account";
 import { OptionDto } from "./cart";
 import { ImageDto, LocalizedText, MoneyDto } from "./catalog";
 import { ShippingCode, Totals } from "./checkout";
+import { ShipmentDto } from "./shipping";
 
 export const OrderStatus = T.Union([
   T.Literal("pending_payment"),
@@ -53,6 +54,12 @@ export const SellerOrderDto = T.Object({
   fulfillmentStatus: FulfillmentStatus,
   shipping: T.Object({ code: ShippingCode, name: LocalizedText, etaDaysMin: T.Integer(), etaDaysMax: T.Integer() }),
   items: T.Array(OrderItemDto),
+  /** The store coupon used; its amount is `totals.coupon`. */
+  couponCode: T.Union([T.String(), T.Null()]),
+  packedAt: T.Union([T.String(), T.Null()]),
+  shipment: T.Union([ShipmentDto, T.Null()]),
+  /** The buyer may confirm receipt now (shipped, not yet delivered). */
+  canConfirmReceipt: T.Boolean(),
   totals: Totals,
 });
 

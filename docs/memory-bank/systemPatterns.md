@@ -30,9 +30,10 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 ## เงิน
 - เก็บเป็น integer หน่วยสตางค์ คู่คอลัมน์ `currency` (ค่าเริ่มต้น `THB`) และห้ามใช้ float/`numeric` ในการคำนวณ
 - คำนวณใน `apps/api/src/modules/pricing` ที่เดียว ไม่เชื่อยอดที่ client ส่งมา
-- ลำดับ: ราคาต่อหน่วย × จำนวน → หักส่วนลดระดับสินค้า (flash deal) → หักคูปองระดับร้าน/ออเดอร์ (Phase 5) → บวกค่าส่งต่อร้าน (ส่งฟรีเทียบกับยอดหลังหักส่วนลด) → VAT 7% แบบรวมในราคา (แสดงแยก) ทั้งหมดผ่าน `quoteOrder()` (ADR-026)
+- ลำดับ: ราคาต่อหน่วย × จำนวน → หักส่วนลดระดับสินค้า (flash deal) → หักคูปองร้าน (`couponDiscount()`, ADR-036) → บวกค่าส่งต่อร้าน (ส่งฟรีเทียบกับยอดหลังหักส่วนลดและคูปอง) → VAT 7% แบบรวมในราคา (แสดงแยก) ทั้งหมดผ่าน `quoteOrder()` (ADR-026)
 - VAT ต่อร้าน = `floor((14·gross + 107) / 214)` (half-up ของ gross × 7/107) แล้วเกลี่ยลงรายการ/ค่าส่ง · VAT ของ order = ผลรวมของร้าน
 - การปัดเศษ: เกลี่ยด้วย `allocate()` ตามสัดส่วน ปัดแบบ half-up และยกเศษที่เหลือให้รายการสุดท้าย เพื่อให้ผลรวมตรงทุกสตางค์
+- คูปองเกลี่ยลงรายการตาม `lineTotal` (`order_items.coupon_amount`) แล้ว VAT เกลี่ยตาม `lineTotal − คูปอง` + ค่าส่ง · `seller_orders.discount_amount` = flash deal + คูปอง
 - Order เก็บ snapshot ของชื่อ/SKU/ราคา/ส่วนลด/ภาษี/ที่อยู่ ณ ตอนซื้อ
 
 ## สต็อกและความสอดคล้องของข้อมูล
@@ -58,6 +59,12 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - แก้ชื่อ/แบรนด์/หมวด/SKU แล้วเรียก `refreshSearchText()` · ราคา, เผยแพร่/ซ่อน/เก็บ, สต็อก, ข้อมูลร้าน → `audit()`
 - ไฟล์จากผู้ขาย: presign → PUT → ส่ง key ให้ API ตรวจ prefix + stat จริงก่อนบันทึก (ADR-033) · งานยาวที่เป็น business logic: worker เรียก internal endpoint ที่เซ็น HMAC (ADR-034)
 - หน้า Seller Center/admin ใน Next: `requireMe()` แล้ว `sellerGet()` (403 → `<NoAccess/>`, 404 → `notFound()`) ไม่ใช้ `forbidden()` เพราะยัง experimental
+
+## คูปอง การจัดส่ง และแจ้งเตือน (Phase 5B)
+- **คูปอง:** โค้ดที่ลูกค้าเลือกเก็บใน `carts.coupons` → คัดลอกไป `checkout_sessions.coupons` · ตรวจด้วย `resolveCoupons()` (`modules/coupons/resolve.ts`) · การใช้สิทธิ์ผ่าน `couponUses.hold/redeem/release` จาก `@repo/db` เท่านั้น และทุกทางที่ปลดสต็อกต้องปลดคูปองด้วย (ADR-037)
+- **จัดส่ง:** เปลี่ยน fulfillment ผ่าน `modules/orders/fulfillment.ts` (`pack`, `ship`, `confirmReceipt`, `autoDeliver`) ซึ่ง lock แถว + `assertTransition` + `audit` และปิดออเดอร์เมื่อครบทุกร้าน (ADR-038)
+- **แจ้งเตือน:** `notifyNewOrder` / `lowStockCheck` (`modules/notifications/notify.ts`) เรียกใน transaction เดียวกับการเปลี่ยนข้อมูล · ที่ไหนลดสต็อกที่ขายได้ ให้เรียก `lowStockCheck` ด้วย (ADR-039)
+- **หน้าเว็บ:** ช่องคูปองใช้ `<CouponBox>` ตัวเดียวทั้งตะกร้าและ checkout (`attemptOf()` อ่าน `reason` จาก 422) · ใบแพ็กพิมพ์ได้ด้วย `print:hidden` บน header/footer/nav
 
 ## State machines (ไฟล์เดียว + unit test)
 - Order: `pending_payment → paid → processing → completed` · `pending_payment|paid → cancelled`

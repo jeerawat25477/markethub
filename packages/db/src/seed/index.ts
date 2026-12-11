@@ -13,6 +13,7 @@ import {
   ATTRIBUTES,
   BANNERS,
   SHIPPING_METHODS,
+  COUPONS,
   BRANDS,
   CATEGORIES,
   COLOR_HEX,
@@ -245,6 +246,15 @@ async function main() {
     }
 
     await tx.insert(schema.shippingMethods).values(SHIPPING_METHODS);
+
+    await tx.insert(schema.coupons).values(
+      COUPONS.map(({ store, ...c }) => ({
+        ...c,
+        storeId: storeId.get(store)!,
+        startsAt: new Date(now - 86_400_000),
+        endsAt: new Date(now + 365 * 86_400_000),
+      })),
+    );
 
     await tx.insert(schema.banners).values(
       BANNERS.map((b, i) => ({

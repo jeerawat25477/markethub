@@ -18,7 +18,7 @@ async function Categories({ variant }: { variant: "bar" | "drawer" }) {
 export function SiteHeader() {
   const t = useTranslations("Header");
   return (
-    <header className="bg-header text-header-foreground">
+    <header className="bg-header text-header-foreground print:hidden">
       <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-2 md:flex-nowrap">
         <Suspense fallback={<span className="size-10 md:hidden" />}>
           <Categories variant="drawer" />

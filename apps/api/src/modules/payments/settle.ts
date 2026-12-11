@@ -1,10 +1,11 @@
-import { schema, stock } from "@repo/db";
+import { couponUses, schema, stock } from "@repo/db";
 import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "@repo/db";
 import { env } from "../../env";
 import { audit } from "../../lib/audit";
 import { enqueueOutbox } from "../../lib/outbox";
 import { findCartId, rows, type Tx } from "../cart/queries";
+import { lowStockCheck, notifyNewOrder } from "../notifications/notify";
 import { renderOrderEmail } from "../orders/emails";
 import { assertTransition } from "../orders/state";
 import { paymentProvider, type ProviderEvent } from "./provider";
@@ -56,6 +57,7 @@ export async function settle(event: ProviderEvent): Promise<SettleResult> {
       if (order.status === "pending_payment") {
         assertTransition("order", "pending_payment", "cancelled");
         await stock.release(tx, order.id);
+        await couponUses.release(tx, order.id);
         await cancel(tx, order.id, "payment_failed");
       }
       return "failed";
@@ -67,8 +69,12 @@ export async function settle(event: ProviderEvent): Promise<SettleResult> {
     if (order.status === "pending_payment" && (await stock.commitSale(tx, order.id))) {
       assertTransition("order", "pending_payment", "paid");
       await tx.update(schema.orders).set({ status: "paid", paidAt: sql`now()` }).where(eq(schema.orders.id, order.id));
+      await couponUses.redeem(tx, order.id);
       if (order.source === "cart") await removeBoughtFromCart(tx, order);
       await notify(tx, order, "confirmed");
+      await notifyNewOrder(tx, order.id);
+      const sold = await rows<{ variantId: string }>(sql`select variant_id as "variantId" from stock_reservations where order_id = ${order.id}`, tx);
+      await lowStockCheck(tx, sold.map((s) => s.variantId));
       return "paid";
     }
 
@@ -88,6 +94,7 @@ export async function settle(event: ProviderEvent): Promise<SettleResult> {
     if (order.status === "pending_payment") {
       assertTransition("order", "pending_payment", "cancelled");
       await stock.release(tx, order.id);
+        await couponUses.release(tx, order.id);
       await cancel(tx, order.id, "out_of_stock_after_payment");
     }
     await audit(tx, { type: "system" }, "payment.auto_refund", "order", order.id, {
@@ -128,11 +135,15 @@ async function notify(tx: Tx, order: OrderRow, kind: "confirmed" | "refunded") {
         from order_items oi join seller_orders so on so.id = oi.seller_order_id where so.order_id = ${order.id} order by so.store_name, oi.created_at`,
     tx,
   );
+  const [{ coupon }] = (await rows<{ coupon: number }>(
+    sql`select coalesce(sum(coupon_amount), 0)::int as coupon from seller_orders where order_id = ${order.id}`,
+    tx,
+  )) as [{ coupon: number }];
   const locale = user.locale === "en" ? "en" : "th";
   const url = `${env.APP_URL}${locale === "en" ? "/en" : ""}/account/orders/${order.id}`;
   await enqueueOutbox(
     "email.send",
-    renderOrderEmail({ kind, to: user.email, name: user.name, locale, number: order.number, total: order.totalAmount, url, items }),
+    renderOrderEmail({ kind, to: user.email, name: user.name, locale, number: order.number, total: order.totalAmount, coupon, url, items }),
     tx,
   );
 }

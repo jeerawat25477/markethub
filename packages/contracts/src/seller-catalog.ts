@@ -189,6 +189,8 @@ export const SellerOverviewDto = T.Object({
   store: SellerStoreDto,
   counts: T.Object({ draft: T.Integer(), active: T.Integer(), archived: T.Integer() }),
   lowStock: T.Array(T.Object({ productId: T.String(), title: T.String(), sku: T.String(), available: T.Integer() })),
+  /** Paid seller orders waiting for the seller (Phase 5B). */
+  orders: T.Object({ toPack: T.Integer(), toShip: T.Integer() }),
 });
 export type SellerOverviewDto = Static<typeof SellerOverviewDto>;
 export const CreatedResponse = T.Object({ id: T.String() });

@@ -14,7 +14,7 @@
 | 3 | ตะกร้า + Wishlist | ✅ เสร็จ |
 | 4 | Checkout + Inventory + Mock Payment + Order (MVP, ข้อ 2.4) | ✅ เสร็จ |
 | 5A | Seller Center: สมัครร้าน, สินค้า, รูป, สต็อก, CSV (`phases/phase-5a.md`) | ✅ เสร็จ |
-| 5B | Seller Center: ออเดอร์ของร้าน + tracking, แจ้งเตือน, คูปอง | ⬜ ถัดไป |
+| 5B | Seller Center: ออเดอร์ของร้าน + tracking, แจ้งเตือน, คูปอง (`phases/phase-5b.md`) | ✅ เสร็จ |
 | 6 | หลังการขาย + Ledger | ⬜ |
 | 7 | Admin Dashboard | ⬜ |
 | 8 | Hardening + Deploy | ⬜ |

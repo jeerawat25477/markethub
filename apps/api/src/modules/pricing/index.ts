@@ -89,7 +89,7 @@ export function cartSummary(lines: { purchasable: number; unitAmount: number; re
 
 // ---- Checkout (Phase 4) ----------------------------------------------------
 // Order of calculation (systemPatterns.md § เงิน): unit price × quantity → item
-// discounts (flash deals) → [store/order coupons, Phase 5] → shipping per store →
+// discounts (flash deals) → store coupon (Phase 5B) → shipping per store →
 // VAT 7% included in the price, shown separately.
 
 /** VAT included in a gross amount at 7%: half-up of gross × 7 / 107, in integers. */
@@ -126,13 +126,41 @@ export type ShippingRule = { feeAmount: number; freeThresholdAmount: number | nu
 export const shippingFee = (rule: ShippingRule, itemsAmount: number) =>
   rule.freeThresholdAmount !== null && itemsAmount >= rule.freeThresholdAmount ? 0 : rule.feeAmount;
 
-export type QuoteLine = { quantity: number; unitAmount: number; regularAmount: number };
-export type QuoteGroup<L extends QuoteLine = QuoteLine> = { lines: L[]; shipping: ShippingRule };
+/** A store coupon as the money maths needs it (Phase 5B). */
+export type CouponRule = {
+  kind: "percent" | "amount";
+  percentOff: number | null;
+  amountOff: number | null;
+  maxDiscountAmount: number | null;
+  minSpendAmount: number;
+};
+
+export type CouponResult = { amount: number } | { reason: "min_spend"; shortBy: number };
 
 /**
- * Money for an order: per line, per store (seller order) and in total. VAT is worked
- * out per store on its total (items + shipping) and spread over the lines and the
- * shipping by amount; the order's VAT is the sum of the stores' VAT.
+ * What a store coupon takes off the store's items (after item discounts). Percent is
+ * rounded half-up, then capped; the result never exceeds the items amount.
+ */
+export function couponDiscount(rule: CouponRule, itemsAmount: number): CouponResult {
+  if (itemsAmount <= 0) return { amount: 0 };
+  if (itemsAmount < rule.minSpendAmount) return { reason: "min_spend", shortBy: rule.minSpendAmount - itemsAmount };
+  let amount =
+    rule.kind === "percent"
+      ? Math.floor((2 * itemsAmount * (rule.percentOff ?? 0) + 100) / 200)
+      : (rule.amountOff ?? 0);
+  if (rule.kind === "percent" && rule.maxDiscountAmount !== null) amount = Math.min(amount, rule.maxDiscountAmount);
+  return { amount: Math.max(0, Math.min(amount, itemsAmount)) };
+}
+
+export type QuoteLine = { quantity: number; unitAmount: number; regularAmount: number };
+export type QuoteGroup<L extends QuoteLine = QuoteLine> = { lines: L[]; shipping: ShippingRule; coupon?: CouponRule | null };
+
+/**
+ * Money for an order: per line, per store (seller order) and in total. Order of
+ * calculation: items → item discounts → store coupon → shipping (free threshold on the
+ * amount after the coupon) → VAT included. The coupon is spread over the lines by
+ * amount; VAT is worked out per store on its total and spread over what each line and
+ * the shipping actually cost. The order's VAT is the sum of the stores' VAT.
  */
 export function quoteOrder<L extends QuoteLine>(groups: QuoteGroup<L>[]) {
   const stores = groups.map((g) => {
@@ -142,27 +170,34 @@ export function quoteOrder<L extends QuoteLine>(groups: QuoteGroup<L>[]) {
       discount: Math.max(0, l.regularAmount - l.unitAmount) * l.quantity,
     }));
     const subtotal = lines.reduce((a, l) => a + l.regularAmount * l.quantity, 0);
-    const discount = lines.reduce((a, l) => a + l.discount, 0);
-    const items = subtotal - discount;
-    const shipping = shippingFee(g.shipping, items);
-    const total = items + shipping;
+    const itemDiscount = lines.reduce((a, l) => a + l.discount, 0);
+    const items = subtotal - itemDiscount;
+    const couponResult = g.coupon ? couponDiscount(g.coupon, items) : { amount: 0 };
+    const coupon = "amount" in couponResult ? couponResult.amount : 0;
+    const couponShares = allocate(coupon, lines.map((l) => l.lineTotal));
+    const shipping = shippingFee(g.shipping, items - coupon);
+    const total = items - coupon + shipping;
     const vat = vatIncluded(total);
-    const vatShares = allocate(vat, [...lines.map((l) => l.lineTotal), shipping]);
+    const vatShares = allocate(vat, [...lines.map((l, i) => l.lineTotal - couponShares[i]!), shipping]);
     return {
-      lines: lines.map((l, i) => ({ ...l, vat: vatShares[i]! })),
+      lines: lines.map((l, i) => ({ ...l, coupon: couponShares[i]!, vat: vatShares[i]! })),
       subtotal,
-      discount,
+      discount: itemDiscount + coupon,
+      coupon,
+      /** Why the store's coupon gives nothing right now; null when it applies or there is none. */
+      couponIssue: "reason" in couponResult ? couponResult : null,
       shipping,
       vat,
       total,
     };
   });
-  const sum = (k: "subtotal" | "discount" | "shipping" | "vat" | "total") => stores.reduce((a, s) => a + s[k], 0);
+  const sum = (k: "subtotal" | "discount" | "coupon" | "shipping" | "vat" | "total") => stores.reduce((a, s) => a + s[k], 0);
   return {
     stores,
     itemCount: stores.reduce((a, s) => a + s.lines.reduce((b, l) => b + l.quantity, 0), 0),
     subtotal: sum("subtotal"),
     discount: sum("discount"),
+    coupon: sum("coupon"),
     shipping: sum("shipping"),
     vat: sum("vat"),
     total: sum("total"),

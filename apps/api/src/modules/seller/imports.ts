@@ -14,6 +14,7 @@ import { enqueueOutbox } from "../../lib/outbox";
 import { storage } from "../../lib/services";
 import { rows, type Tx } from "../cart/queries";
 import { ImportFileError, type ImportLookups, type ImportProduct, planImport } from "./import-rows";
+import { lowStockCheck } from "../notifications/notify";
 import { checkUpload } from "./media";
 import { refreshSearchText } from "./products";
 import type { SellerContext } from "./store";
@@ -148,6 +149,7 @@ async function writeProduct(tx: Tx, storeId: string, p: ImportProduct, errors: I
         }
         const result = await stock.adjust(sp, variantId, { set: v.stock }, "import", "csv import");
         if (!result.ok) throw new DomainError(result.reason, 409);
+        if (result.delta < 0) await lowStockCheck(sp, [variantId]);
         if (v.variantId) counts.updated += 1;
         else counts.created += 1;
       });

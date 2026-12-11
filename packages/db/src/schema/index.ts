@@ -10,3 +10,6 @@ export * from "./outbox";
 export * from "./payments";
 export * from "./system";
 export * from "./seller";
+export * from "./coupons";
+export * from "./shipping";
+export * from "./notifications";

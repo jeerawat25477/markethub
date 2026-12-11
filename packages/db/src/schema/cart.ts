@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, index, integer, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { check, index, integer, jsonb, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
 import { user } from "./auth";
 import { productVariants } from "./catalog";
 import { timestamps } from "./columns";
@@ -19,6 +19,8 @@ export const carts = pgTable(
       .unique()
       .references(() => user.id, { onDelete: "cascade" }),
     guestTokenHash: text("guest_token_hash").unique(),
+    /** Coupon code per store id (Phase 5B); applied when the store's items qualify. */
+    coupons: jsonb("coupons").$type<Record<string, string>>().notNull().default({}),
     /** Guest carts only: removed by the worker after this time. */
     expiresAt: timestamp("expires_at", { withTimezone: true }),
     ...timestamps,

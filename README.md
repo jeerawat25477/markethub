@@ -44,7 +44,7 @@ bun install
 cp .env.example .env     # then set BETTER_AUTH_SECRET, MOCK_PAYMENT_SECRET and INTERNAL_JOB_SECRET (openssl rand -base64 32)
 bun run infra:up         # Postgres 18, Redis 8, RustFS, Mailpit + creates the bucket
 bun run db:migrate
-bun run db:seed          # sample catalog (63 products, generated SVG images) + Thai address areas; safe to re-run
+bun run db:seed          # sample catalog (63 products, generated SVG images), store coupons + Thai address areas; safe to re-run
 bun run dev              # web + api + worker
 ```
 
@@ -100,6 +100,8 @@ bun run db:studio     # browse data
 cd apps/api && bun --bun --env-file=../../.env <path>/node_modules/auth/dist/index.mjs generate \
   --config src/lib/auth.ts --output ../../packages/db/src/schema/auth.ts --yes
 ```
+
+Sample store coupons from the seed (valid for a year from seeding): `SIAM10` (Siam Style, 10% up to ฿200, min ฿500), `GADGET100` (Gadget Hub, ฿100 off, min ฿1,000, once per buyer), `BAANSUK50` (Baan Suk, ฿50 off, min ฿300, 3 per buyer).
 
 Thai administrative areas (provinces/districts/subdistricts + postal codes) are imported by `bun run db:seed`, or alone with `bun run db:seed:geo` (idempotent). Source and licence: `packages/db/src/geo/README.md`. ER diagram: `docs/er-diagram.md`.
 

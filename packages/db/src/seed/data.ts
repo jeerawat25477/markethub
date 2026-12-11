@@ -220,3 +220,20 @@ export const SHIPPING_METHODS = [
   { code: "standard" as const, nameTh: "ส่งธรรมดา", nameEn: "Standard delivery", feeAmount: 4_000, freeThresholdAmount: 50_000, etaDaysMin: 3, etaDaysMax: 5, position: 0 },
   { code: "express" as const, nameTh: "ส่งด่วน", nameEn: "Express delivery", feeAmount: 8_000, freeThresholdAmount: null, etaDaysMin: 1, etaDaysMax: 2, position: 1 },
 ];
+
+/** Store coupons (Phase 5B), valid from seeding for a year. Amounts in satang. */
+export const COUPONS: {
+  store: StoreSlug;
+  code: string;
+  kind: "percent" | "amount";
+  percentOff?: number;
+  amountOff?: number;
+  maxDiscountAmount?: number;
+  minSpendAmount: number;
+  usageLimit: number | null;
+  perUserLimit: number;
+}[] = [
+  { store: "siam-style", code: "SIAM10", kind: "percent", percentOff: 10, maxDiscountAmount: 20_000, minSpendAmount: 50_000, usageLimit: null, perUserLimit: 5 },
+  { store: "gadget-hub", code: "GADGET100", kind: "amount", amountOff: 10_000, minSpendAmount: 100_000, usageLimit: 100, perUserLimit: 1 },
+  { store: "baan-suk", code: "BAANSUK50", kind: "amount", amountOff: 5_000, minSpendAmount: 30_000, usageLimit: null, perUserLimit: 3 },
+];

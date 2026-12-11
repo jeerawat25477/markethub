@@ -1,6 +1,6 @@
 
 import { sql } from "drizzle-orm";
-import type { OrderDetailDto, OrderList, OrderSummaryDto } from "@repo/contracts";
+import { type OrderDetailDto, type OrderList, type OrderSummaryDto, type ShipmentDto, trackingUrl } from "@repo/contracts";
 import { rows } from "../cart/queries";
 import { paymentProvider } from "../payments/provider";
 
@@ -71,11 +71,13 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
     shippingAmount: number;
     vatAmount: number;
     totalAmount: number;
+    couponAmount: number;
   }>(sql`
     select id, number, status, cancel_reason as "cancelReason", created_at as "createdAt", paid_at as "paidAt",
       cancelled_at as "cancelledAt", payment_expires_at as "paymentExpiresAt", (payment_expires_at > now()) as payable,
       shipping_address as "shippingAddress", subtotal_amount as "subtotalAmount", discount_amount as "discountAmount",
-      shipping_amount as "shippingAmount", vat_amount as "vatAmount", total_amount as "totalAmount"
+      shipping_amount as "shippingAmount", vat_amount as "vatAmount", total_amount as "totalAmount",
+      (select coalesce(sum(so.coupon_amount), 0)::int from seller_orders so where so.order_id = orders.id) as "couponAmount"
     from orders where id = ${id} and user_id = ${userId}`);
   if (!o) return null;
 
@@ -89,11 +91,22 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
     shippingAmount: number;
     vatAmount: number;
     totalAmount: number;
+    couponCode: string | null;
+    couponAmount: number;
+    packedAt: Date | null;
+    carrier: ShipmentDto["carrier"] | null;
+    trackingNumber: string | null;
+    shippedAt: Date | null;
+    deliveredAt: Date | null;
+    deliveredBy: "customer" | "auto" | null;
   }>(sql`
-    select id, store_name as "storeName", fulfillment_status as "fulfillmentStatus", shipping_method as "shippingMethod",
-      subtotal_amount as "subtotalAmount", discount_amount as "discountAmount", shipping_amount as "shippingAmount",
-      vat_amount as "vatAmount", total_amount as "totalAmount"
-    from seller_orders where order_id = ${id} order by store_name`);
+    select so.id, so.store_name as "storeName", so.fulfillment_status as "fulfillmentStatus", so.shipping_method as "shippingMethod",
+      so.subtotal_amount as "subtotalAmount", so.discount_amount as "discountAmount", so.shipping_amount as "shippingAmount",
+      so.vat_amount as "vatAmount", so.total_amount as "totalAmount", so.coupon_code as "couponCode", so.coupon_amount as "couponAmount",
+      so.packed_at as "packedAt", sh.carrier, sh.tracking_number as "trackingNumber", sh.shipped_at as "shippedAt",
+      sh.delivered_at as "deliveredAt", sh.delivered_by as "deliveredBy"
+    from seller_orders so left join shipments sh on sh.seller_order_id = so.id
+    where so.order_id = ${id} order by so.store_name`);
   const items = await rows<{
     sellerOrderId: string;
     productSlug: string;
@@ -115,10 +128,14 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
       (select sum(r.amount)::int from refunds r where r.payment_id = p.id and r.status = 'succeeded') as refunded
     from payments p where p.order_id = ${id} order by p.created_at desc limit 1`);
 
-  const totals = (t: { subtotalAmount: number; discountAmount: number; shippingAmount: number; vatAmount: number; totalAmount: number }, itemCount: number) => ({
+  const totals = (
+    t: { subtotalAmount: number; discountAmount: number; couponAmount: number; shippingAmount: number; vatAmount: number; totalAmount: number },
+    itemCount: number,
+  ) => ({
     itemCount,
     subtotal: money(t.subtotalAmount),
     discount: money(t.discountAmount),
+    coupon: money(t.couponAmount),
     shipping: money(t.shippingAmount),
     vat: money(t.vatAmount),
     total: money(t.totalAmount),
@@ -152,6 +169,20 @@ export async function getOrder(userId: string, id: string, urlFor: (key: string)
           quantity: i.quantity,
           lineTotal: money(i.lineTotalAmount),
         })),
+        couponCode: s.couponCode,
+        packedAt: iso(s.packedAt),
+        shipment:
+          s.carrier && s.trackingNumber && s.shippedAt
+            ? {
+                carrier: s.carrier,
+                trackingNumber: s.trackingNumber,
+                trackingUrl: trackingUrl(s.carrier, s.trackingNumber),
+                shippedAt: iso(s.shippedAt)!,
+                deliveredAt: iso(s.deliveredAt),
+                deliveredBy: s.deliveredBy,
+              }
+            : null,
+        canConfirmReceipt: s.fulfillmentStatus === "shipped",
         totals: totals(s, mine.reduce((a, i) => a + i.quantity, 0)),
       };
     }),

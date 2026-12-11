@@ -19,6 +19,7 @@ import { audit } from "../../lib/audit";
 import { DomainError, isUniqueViolation } from "../../lib/errors";
 import { storage } from "../../lib/services";
 import { type Executor, rows } from "../cart/queries";
+import { lowStockCheck } from "../notifications/notify";
 import type { SellerContext } from "./store";
 
 export const PRODUCTS_PAGE_SIZE = 20;
@@ -380,6 +381,7 @@ export async function adjustStock(ctx: SellerContext, variantId: string, body: A
       await audit(tx, actor(ctx), "stock.adjust", "product_variant", variantId, { delta: result.delta, onHand: result.onHand, note });
       await tx.update(p).set({ updatedAt: new Date() }).where(eq(p.id, productId));
     }
+    if (result.delta < 0) await lowStockCheck(tx, [variantId]);
     return getProduct(ctx, productId, tx);
   });
 }

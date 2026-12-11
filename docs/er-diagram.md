@@ -1,6 +1,6 @@
 # ER Diagram
 
-> สร้างจาก schema จริงใน Postgres หลัง migration `0010` (Phase 5A, 2026-12-11) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
+> สร้างจาก schema จริงใน Postgres หลัง migration `0011` (Phase 5B, 2026-12-11) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
 > ตารางอยู่ใน `packages/db/src/schema/` · `auth.ts` generate จาก Better Auth CLI ห้ามแก้มือ
 
 **อ่านอย่างไร:** `PK` primary key · `FK` foreign key · `UK` unique · `"nullable"` = เว้นว่างได้ · เส้น `A ||--o{ B` = A หนึ่งแถวมี B ได้หลายแถว (ชื่อบนเส้นคือคอลัมน์ FK)
@@ -20,6 +20,54 @@
 - `seller_applications`: คำขอ `pending` ได้ 1 ใบต่อ user และ slug ที่รออยู่ห้ามซ้ำ (partial unique) · ปฏิเสธต้องมี `reject_reason` (check) · `store_id` ชี้ร้านที่สร้างตอนอนุมัติ
 - `store_members`: PK `(store_id, user_id)` และ `user_id` unique (ตอนนี้ 1 คน 1 ร้าน) · ร้านของผู้ขายหาจากตารางนี้ ไม่ใช่ `stores.owner_user_id` (ADR-031)
 - `media_assets.status` `pending` → `ready`/`failed` โดย worker (`thumb_key` = รูปย่อ WebP) · `store_id` = ร้านเจ้าของไฟล์ (ADR-033)
+- คูปอง: `coupons` unique `(store_id, code)` (code ตัวพิมพ์ใหญ่ `^[A-Z0-9-]{4,20}# ER Diagram
+
+> สร้างจาก schema จริงใน Postgres หลัง migration `0011` (Phase 5B, 2026-12-11) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
+> ตารางอยู่ใน `packages/db/src/schema/` · `auth.ts` generate จาก Better Auth CLI ห้ามแก้มือ
+
+**อ่านอย่างไร:** `PK` primary key · `FK` foreign key · `UK` unique · `"nullable"` = เว้นว่างได้ · เส้น `A ||--o{ B` = A หนึ่งแถวมี B ได้หลายแถว (ชื่อบนเส้นคือคอลัมน์ FK)
+ตารางที่โยงข้ามกลุ่ม (เช่น `user`) จะปรากฏเป็นกล่องเปล่าในกลุ่มอื่น
+
+**ข้อสังเกตที่ไม่เห็นในภาพ**
+- เงินทุกช่องเป็นจำนวนเต็มหน่วยสตางค์ + `currency` (`systemPatterns.md`)
+- ตาราง auth ใช้ `timestamp` (ไม่มี tz) ตามที่ Better Auth generate แต่ทุก connection ตั้ง `TimeZone=UTC` จึงเก็บเป็น UTC เสมอ ตารางของเราเองใช้ `timestamptz` (ADR-020)
+- `addresses`: มี default ได้ 1 ที่ต่อ user (partial unique index `addresses_one_default_idx`) และลบแบบ soft delete (`deleted_at`)
+- `cart_items` มีแถวเดียวต่อ `(cart_id, variant_id)` (เพิ่มซ้ำ/merge จะบวกจำนวน) จำนวน 1–10 · `carts` เป็นของ user หรือของ guest (`guest_token_hash`) อย่างใดอย่างหนึ่ง (check `carts_owner_chk`)
+- `geo_subdistricts.search_text` มี GIN trigram index ไว้ค้นหาชื่อ/รหัสไปรษณีย์
+- `orders` เก็บ snapshot ที่อยู่ (`shipping_address`) และ `order_items` เก็บ snapshot ชื่อ/SKU/ตัวเลือก/รูป/ราคา จึงไม่เปลี่ยนตามสินค้าหรือที่อยู่ที่แก้ทีหลัง · `order_items.variant_id` เป็น null ได้ถ้า variant ถูกลบ
+- check ในตาราง: `orders.total = subtotal − discount + shipping` และ status ทุกตัวต้องอยู่ในรายการของ state machine (`apps/api/src/modules/orders/state.ts`)
+- `payments` มีได้แค่ 1 แถวที่ `pending`/`succeeded` ต่อ order (partial unique `payments_order_live_uq`) · `payment_events.provider_event_id` unique จึงประมวลผล webhook ซ้ำไม่ได้
+- `inventory_movements` เพิ่มได้อย่างเดียว ผลรวม `delta_on_hand`/`delta_reserved` ต่อ variant = `inventory.on_hand`/`reserved` เสมอ (seed เขียน `initial`)
+- `shipping_methods.store_id` null = ค่ากลางของแพลตฟอร์ม (unique `(store_id, code)` แบบ nulls not distinct) · `idempotency_keys` unique `(user_id, scope, key)`
+- `seller_applications`: คำขอ `pending` ได้ 1 ใบต่อ user และ slug ที่รออยู่ห้ามซ้ำ (partial unique) · ปฏิเสธต้องมี `reject_reason` (check) · `store_id` ชี้ร้านที่สร้างตอนอนุมัติ
+- `store_members`: PK `(store_id, user_id)` และ `user_id` unique (ตอนนี้ 1 คน 1 ร้าน) · ร้านของผู้ขายหาจากตารางนี้ ไม่ใช่ `stores.owner_user_id` (ADR-031)
+- `media_assets.status` `pending` → `ready`/`failed` โดย worker (`thumb_key` = รูปย่อ WebP) · `store_id` = ร้านเจ้าของไฟล์ (ADR-033)
+) · `kind` `percent` ใช้ `percent_off` 1–90 (+ `max_discount_amount` ได้) `amount` ใช้ `amount_off` อย่างเดียว (check) · `used_count ≤ usage_limit` · `coupon_redemptions` 1 แถวต่อ seller order (`seller_order_id` unique) สถานะ `reserved` → `redeemed`/`released` และ `used_count` = จำนวนที่ `reserved`+`redeemed` เสมอ (ADR-037)
+- `carts.coupons` / `checkout_sessions.coupons` jsonb `{ storeId: code }` · `seller_orders.coupon_amount` รวมอยู่ใน `discount_amount` และ = ผลรวม `order_items.coupon_amount` (ADR-036)
+- `shipments` 1 แถวต่อ seller order (`seller_order_id` unique) · `tracking_number` `^[A-Za-z0-9-]{6,40}# ER Diagram
+
+> สร้างจาก schema จริงใน Postgres หลัง migration `0011` (Phase 5B, 2026-12-11) อัปเดตทุก Phase ที่เพิ่มตาราง (roadmap §หลักการ)
+> ตารางอยู่ใน `packages/db/src/schema/` · `auth.ts` generate จาก Better Auth CLI ห้ามแก้มือ
+
+**อ่านอย่างไร:** `PK` primary key · `FK` foreign key · `UK` unique · `"nullable"` = เว้นว่างได้ · เส้น `A ||--o{ B` = A หนึ่งแถวมี B ได้หลายแถว (ชื่อบนเส้นคือคอลัมน์ FK)
+ตารางที่โยงข้ามกลุ่ม (เช่น `user`) จะปรากฏเป็นกล่องเปล่าในกลุ่มอื่น
+
+**ข้อสังเกตที่ไม่เห็นในภาพ**
+- เงินทุกช่องเป็นจำนวนเต็มหน่วยสตางค์ + `currency` (`systemPatterns.md`)
+- ตาราง auth ใช้ `timestamp` (ไม่มี tz) ตามที่ Better Auth generate แต่ทุก connection ตั้ง `TimeZone=UTC` จึงเก็บเป็น UTC เสมอ ตารางของเราเองใช้ `timestamptz` (ADR-020)
+- `addresses`: มี default ได้ 1 ที่ต่อ user (partial unique index `addresses_one_default_idx`) และลบแบบ soft delete (`deleted_at`)
+- `cart_items` มีแถวเดียวต่อ `(cart_id, variant_id)` (เพิ่มซ้ำ/merge จะบวกจำนวน) จำนวน 1–10 · `carts` เป็นของ user หรือของ guest (`guest_token_hash`) อย่างใดอย่างหนึ่ง (check `carts_owner_chk`)
+- `geo_subdistricts.search_text` มี GIN trigram index ไว้ค้นหาชื่อ/รหัสไปรษณีย์
+- `orders` เก็บ snapshot ที่อยู่ (`shipping_address`) และ `order_items` เก็บ snapshot ชื่อ/SKU/ตัวเลือก/รูป/ราคา จึงไม่เปลี่ยนตามสินค้าหรือที่อยู่ที่แก้ทีหลัง · `order_items.variant_id` เป็น null ได้ถ้า variant ถูกลบ
+- check ในตาราง: `orders.total = subtotal − discount + shipping` และ status ทุกตัวต้องอยู่ในรายการของ state machine (`apps/api/src/modules/orders/state.ts`)
+- `payments` มีได้แค่ 1 แถวที่ `pending`/`succeeded` ต่อ order (partial unique `payments_order_live_uq`) · `payment_events.provider_event_id` unique จึงประมวลผล webhook ซ้ำไม่ได้
+- `inventory_movements` เพิ่มได้อย่างเดียว ผลรวม `delta_on_hand`/`delta_reserved` ต่อ variant = `inventory.on_hand`/`reserved` เสมอ (seed เขียน `initial`)
+- `shipping_methods.store_id` null = ค่ากลางของแพลตฟอร์ม (unique `(store_id, code)` แบบ nulls not distinct) · `idempotency_keys` unique `(user_id, scope, key)`
+- `seller_applications`: คำขอ `pending` ได้ 1 ใบต่อ user และ slug ที่รออยู่ห้ามซ้ำ (partial unique) · ปฏิเสธต้องมี `reject_reason` (check) · `store_id` ชี้ร้านที่สร้างตอนอนุมัติ
+- `store_members`: PK `(store_id, user_id)` และ `user_id` unique (ตอนนี้ 1 คน 1 ร้าน) · ร้านของผู้ขายหาจากตารางนี้ ไม่ใช่ `stores.owner_user_id` (ADR-031)
+- `media_assets.status` `pending` → `ready`/`failed` โดย worker (`thumb_key` = รูปย่อ WebP) · `store_id` = ร้านเจ้าของไฟล์ (ADR-033)
+ · `delivered_by` `customer`/`auto` (ADR-038) · `seller_orders.packed_at/shipped_at/delivered_at` บันทึกเวลาของแต่ละขั้น
+- `notifications` ของแต่ละ user (`order.new`, `stock.low`) · `read_at` null = ยังไม่อ่าน (partial index) (ADR-039)
 - `product_imports.errors` เป็น jsonb `[{row, column, message}]` (เก็บสูงสุด 2,000 รายการ) · `inventory_movements.reason` มี `adjust` และ `import` (ADR-034, ADR-035)
 
 
@@ -388,9 +436,14 @@ erDiagram
     jsonb shipping_method
     integer subtotal_amount
     integer discount_amount
+    text coupon_code "nullable"
+    integer coupon_amount
     integer shipping_amount
     integer vat_amount
     integer total_amount
+    timestamptz packed_at "nullable"
+    timestamptz shipped_at "nullable"
+    timestamptz delivered_at "nullable"
     timestamptz created_at
     timestamptz updated_at
   }
@@ -541,6 +594,78 @@ erDiagram
   user ||--o{ seller_applications : "user_id"
   stores ||--o{ store_members : "store_id"
   user ||--o{ store_members : "user_id"
+```
+
+## คูปอง การจัดส่ง และแจ้งเตือน (Phase 5B)
+
+```mermaid
+erDiagram
+  coupons {
+    uuid id PK
+    uuid store_id FK
+    text code
+    text kind
+    integer percent_off "nullable"
+    integer amount_off "nullable"
+    integer max_discount_amount "nullable"
+    integer min_spend_amount
+    text currency
+    timestamptz starts_at
+    timestamptz ends_at
+    integer usage_limit "nullable"
+    integer per_user_limit
+    integer used_count
+    boolean is_active
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  coupon_redemptions {
+    uuid id PK
+    uuid coupon_id FK
+    text user_id FK
+    uuid order_id FK
+    uuid seller_order_id FK,UK
+    integer amount
+    text status
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  shipments {
+    uuid id PK
+    uuid seller_order_id FK,UK
+    text carrier
+    text tracking_number
+    text status
+    timestamptz shipped_at
+    timestamptz delivered_at "nullable"
+    text delivered_by "nullable"
+    timestamptz created_at
+    timestamptz updated_at
+  }
+  shipment_items {
+    uuid id PK
+    uuid shipment_id FK
+    uuid order_item_id FK
+    integer quantity
+  }
+  notifications {
+    uuid id PK
+    text user_id FK
+    text type
+    jsonb data
+    text link "nullable"
+    timestamptz read_at "nullable"
+    timestamptz created_at
+  }
+  stores ||--o{ coupons : "store_id"
+  coupons ||--o{ coupon_redemptions : "coupon_id"
+  user ||--o{ coupon_redemptions : "user_id"
+  orders ||--o{ coupon_redemptions : "order_id"
+  seller_orders ||--o| coupon_redemptions : "seller_order_id"
+  seller_orders ||--o| shipments : "seller_order_id"
+  shipments ||--o{ shipment_items : "shipment_id"
+  order_items ||--o{ shipment_items : "order_item_id"
+  user ||--o{ notifications : "user_id"
 ```
 
 ## ไฟล์ งานเบื้องหลัง และระบบ

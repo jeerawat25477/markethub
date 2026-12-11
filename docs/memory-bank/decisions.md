@@ -204,3 +204,23 @@
 - **บริบท:** ผู้ขายตั้ง/เพิ่ม/ลดสต็อกเอง ต้องไม่ต่ำกว่าที่ลูกค้าจองไว้ และต้องมี movement ทุกครั้ง (กฎ Stock)
 - **ตัดสินใจ:** `stock.adjust(ex, variantId, {set}|{add}, "adjust"|"import", note)` ใน `@repo/db` (ADR-030) lock แถว inventory `for update` แล้วคืน `{ok:false, reason: not_found|negative|below_reserved}` หรือเขียน `on_hand` + movement ที่มี note · delta 0 ไม่เขียนอะไร
 - **ผล:** API แปลง `below_reserved`/`negative` เป็น 409 และเขียน audit `stock.adjust` · variant ใหม่เริ่มที่ on_hand 0 แล้วตั้งสต็อกเริ่มต้นผ่าน `adjust` ผลรวม movements จึงเท่ากับ inventory เสมอ
+
+## ADR-036 · 2026-12-11 · คูปองร้านในลำดับการคำนวณเงิน และการเกลี่ยลงรายการ
+- **บริบท:** ผู้ใช้เลือก (2026-12-10/11) คูปอง 1 โค้ดต่อร้านต่อออเดอร์ ใส่ได้ทั้งในตะกร้าและ checkout แบบครบชุด (ลด % มีเพดาน หรือลดเป็นบาท + ขั้นต่ำ + ช่วงวัน + สิทธิ์รวม + สิทธิ์ต่อคน)
+- **ตัดสินใจ:** `couponDiscount(rule, items)` (pure) คิดจากยอดสินค้าของร้าน **หลัง** flash deal · ยอดไม่ถึงขั้นต่ำ → `{reason: "min_spend", shortBy}` · percent = half-up ของ items × pct / 100 แล้วตัดที่เพดาน · ไม่เกินยอดสินค้า · ลำดับ (ต่อจาก ADR-026): ราคา × จำนวน → flash deal → **คูปองร้าน** → ค่าส่ง (ส่งฟรีเทียบยอดหลังหักคูปอง) → VAT รวมในราคา · คูปองเกลี่ยลงรายการด้วย `allocate()` ตาม `lineTotal` (`order_items.coupon_amount`) · VAT เกลี่ยตาม `lineTotal − couponShare` + ค่าส่ง · `seller_orders.discount_amount` = flash deal + คูปอง จึงผ่าน `orders_total_chk` เดิม
+- **ผล:** คูปองทำให้หลุดเกณฑ์ส่งฟรีได้ (ตั้งใจ ตรงกับยอดที่ลูกค้าจ่ายจริง) · โค้ดที่ใช้ไม่ได้ไม่หายเงียบ: ตะกร้าแสดงเหตุผล, checkout เป็น blocker `coupon_invalid` · โค้ดผิดตอนพิมพ์ (ไม่พบ/ปิด/หมดอายุ/ยังไม่เริ่ม/ครบ) ตอบ 422 `coupon_rejected` พร้อม `reason` แต่ `min_spend` เก็บไว้แล้วบอกยอดที่ขาด
+
+## ADR-037 · 2026-12-11 · จอง/ใช้/ปลดคูปองตามวงจรของออเดอร์
+- **บริบท:** สิทธิ์รวมและสิทธิ์ต่อคนต้องไม่เกินแม้สั่งพร้อมกัน และออเดอร์ที่ไม่ได้จ่ายต้องคืนสิทธิ์
+- **ตัดสินใจ:** `couponUses` ใน `@repo/db` (แบบเดียวกับ `stock`, ADR-030): `hold` ใน transaction ของ placeOrder = conditional update `used_count + 1 … and (usage_limit is null or used_count < usage_limit)` (ล็อกแถวคูปอง) แล้วนับ `reserved`+`redeemed` ของ user เทียบ `per_user_limit` → แทรก `coupon_redemptions` (`reserved`) · ไม่ผ่าน → 409 `coupon_unavailable`/`coupon_per_user_limit` และทั้ง transaction (รวมการจองสต็อก) ย้อนกลับ · `redeem` ตอนชำระสำเร็จใน `settle()` · `release` (ลด `used_count`) ทุกทางที่ออเดอร์ถูกยกเลิก: จ่ายไม่ผ่าน, refund อัตโนมัติเพราะของหมด, worker `orders.expire`
+- **ผล:** ตรวจได้ด้วย SQL `used_count` = จำนวน redemption ที่ `reserved`+`redeemed` · คูปองที่ถูกใช้แล้วแก้มูลค่า/ขั้นต่ำไม่ได้ (409 `coupon_in_use`) แก้ได้แค่วันที่/สิทธิ์ (≥ ที่ใช้ไป) และเปิด/ปิด · ไม่มีลบจริง · E2E teardown คืนสิทธิ์ของออเดอร์ที่ลบ
+
+## ADR-038 · 2026-12-11 · 1 seller order = 1 shipment และปิดการส่งอัตโนมัติ 7 วัน
+- **บริบท:** Master Prompt §6/§5.6 ให้ผู้ขายจัดเตรียมและใส่เลขพัสดุ ผู้ใช้เลือก (2026-12-11) "ส่งถึงแล้ว" = ลูกค้ากดรับ หรือปิดเองหลังส่ง 7 วัน · ยังไม่มี API ขนส่งจริง
+- **ตัดสินใจ:** `unfulfilled → packed → shipped → delivered` ผ่าน `assertTransition("fulfillment")` + lock แถว + `audit()` (`fulfillment.pack/ship/deliver`) กดซ้ำ/ข้ามขั้น 409 `wrong_state` · pack แรกเปลี่ยนออเดอร์ `paid → processing` · ship สร้าง `shipments` + `shipment_items` ทุกรายการ + outbox อีเมลถึงลูกค้า (carrier, เลขพัสดุ, ลิงก์ติดตาม `trackingUrl()`) · ลูกค้ากด `POST /api/orders/:id/seller-orders/:soId/received` (`delivered_by=customer`) · worker cron `shipments.auto_deliver` (`17 * * * *`) เรียก `POST /api/internal/jobs/auto-deliver` ที่เซ็น HMAC (แบบ ADR-034) ปิด shipment ที่ส่งเกิน `AUTO_DELIVER_DAYS = 7` ทีละ batch (`delivered_by=auto`) · ออเดอร์ `processing → completed` เมื่อ seller order ทุกร้าน `delivered`
+- **ผล:** แยกส่งหลายพัสดุต่อร้านยังทำไม่ได้ (`shipment_items` เตรียมไว้แล้ว) · แก้เลขพัสดุหลังส่งไม่ได้ · URL ติดตามของแต่ละขนส่งเป็นรูปแบบที่ยังไม่ได้ยืนยันกับผู้ให้บริการ (`other` ไม่มีลิงก์) · ยกเลิก/คืนของเป็นงาน Phase 6
+
+## ADR-039 · 2026-12-11 · แจ้งเตือนในแอปทุกเรื่อง + อีเมลเฉพาะออเดอร์ใหม่
+- **บริบท:** ผู้ใช้เลือก (2026-12-11) กระดิ่งในแอปทุกเรื่อง อีเมลเฉพาะออเดอร์ใหม่
+- **ตัดสินใจ:** ตาราง `notifications` ต่อ user (ไม่ใช่ต่อร้าน) · `notifyNewOrder` ใน `settle()` ตอนชำระสำเร็จ: ทุกสมาชิกของทุกร้านในออเดอร์ได้ `order.new` + อีเมลผ่าน outbox · `lowStockCheck(tx, variantIds)` หลังขาย (`settle`), ผู้ขายปรับสต็อกลด และนำเข้า CSV: INSERT…SELECT เดียว แจ้ง `stock.low` ให้สมาชิกที่ยังไม่มีแจ้งเตือน `stock.low` ที่ยังไม่อ่านของ variant นั้น (กันซ้ำต่อคน) เมื่อ `available ≤ low_stock_threshold` · API `GET /api/notifications`, `/unread-count`, `POST /read {ids}|{all}` อ่าน/แก้ได้เฉพาะของตัวเอง
+- **ผล:** กระดิ่งใน nav ของ Seller Center อ่านจำนวนใหม่ทุกครั้งที่เปลี่ยนหน้า (ไม่มี push/polling) · ลูกค้ายังไม่มีกระดิ่ง (ใช้อีเมลยืนยัน/ส่งของ)
