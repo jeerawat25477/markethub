@@ -159,3 +159,9 @@ export const HomeResponse = T.Object({
   newArrivals: T.Array(ProductCard),
 });
 export type HomeResponse = Static<typeof HomeResponse>;
+
+/** Public pages for sitemap.xml: what search engines may list (ADR-057). */
+export const SITEMAP_MAX_PRODUCTS = 45_000;
+const SitemapEntry = T.Object({ slug: T.String(), updatedAt: T.String({ format: "date-time" }) });
+export const SitemapResponse = T.Object({ categories: T.Array(SitemapEntry), products: T.Array(SitemapEntry) });
+export type SitemapResponse = Static<typeof SitemapResponse>;

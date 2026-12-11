@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
@@ -8,6 +9,11 @@ import { RecentlyViewed } from "@/components/home/recently-viewed";
 import { Link } from "@/i18n/navigation";
 import { apiGet } from "@/lib/api";
 import { pickName } from "@/lib/catalog";
+import { alternatesFor } from "@/lib/seo";
+
+export async function generateMetadata({ params }: PageProps<"/[locale]">): Promise<Metadata> {
+  return { alternates: alternatesFor((await params).locale, "/") };
+}
 
 export default async function HomePage({ params }: PageProps<"/[locale]">) {
   const { locale } = await params;

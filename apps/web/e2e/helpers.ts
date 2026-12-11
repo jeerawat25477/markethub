@@ -2,7 +2,8 @@ import { resolve } from "node:path";
 import { test as base, expect, type APIRequestContext, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import postgres from "postgres";
 
-export const MAILPIT = "http://localhost:8025";
+/** Mailpit of the stack under test (E2E_MAILPIT for another stack, e.g. the local production one). */
+export const MAILPIT = process.env.E2E_MAILPIT ?? "http://localhost:8025";
 export const PASSWORD = "E2E-test-password-1";
 export const uniqueEmail = (tag: string) => `e2e-${tag}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@example.test`;
 
@@ -62,9 +63,14 @@ export async function createVerifiedUser(context: BrowserContext, tag: string, n
   return { email, name };
 }
 
+/**
+ * A fake client IP from 100.64.0.0/10 (carrier-grade NAT): outside every trusted-proxy list.
+ * Not 10.x: production trusts 10.0.0.0/8 (Coolify's network), so 10.x clients would look
+ * like proxies and all tests would share one rate-limit bucket.
+ */
 const randomIp = () => {
   const n = () => Math.floor(Math.random() * 254) + 1;
-  return `10.${n()}.${n()}.${n()}`;
+  return `100.${64 + Math.floor(Math.random() * 64)}.${n()}.${n()}`;
 };
 
 /** A second, separate browser session (own cookies and client IP) for setting up a user. */
@@ -78,8 +84,8 @@ export async function otherSession(browser: Browser) {
 
 /** Direct database access for set-up only (e.g. making an admin), like the teardown. */
 export async function withDb<T>(run: (sql: postgres.Sql) => Promise<T>): Promise<T> {
-  if (!process.env.DATABASE_URL) process.loadEnvFile(resolve(process.cwd(), "../../.env"));
-  const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  if (!process.env.E2E_DATABASE_URL && !process.env.DATABASE_URL) process.loadEnvFile(resolve(process.cwd(), "../../.env"));
+  const sql = postgres((process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL)!, { max: 1, onnotice: () => {} });
   try {
     return await run(sql);
   } finally {

@@ -23,6 +23,10 @@ import { notificationRoutes } from "./modules/notifications/routes";
 // (Next rewrites /api/* here), so cookies need no CORS.
 // Built here without listen() so integration tests can call app.handle().
 export const app = new Elysia()
+  // JSON and CSV only: never let a browser sniff them into something runnable
+  .onRequest(({ set }) => {
+    set.headers["x-content-type-options"] = "nosniff";
+  })
   .use(authPlugin).use(systemRoutes).use(uploadRoutes).use(catalogRoutes)
   .use(geoRoutes)
   .use(accountRoutes)

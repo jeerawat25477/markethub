@@ -3,6 +3,20 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-11 · Phase 8 · Hardening + Deploy (rate limit, security headers, SEO, a11y, prod compose, CI) ✅ ส่วนโค้ด
+- ✅ `bun run typecheck` ผ่านทุก workspace · `bun run --filter web lint` ผ่าน · คีย์ th/en ตรงกัน · `bun run test` 133 pass 0 fail (เพิ่ม `rate-limit.test.ts`, `security-headers.test.ts`, `seo.test.ts`)
+- ✅ `bun run test:integration` 99 pass 0 fail ใน 12 ไฟล์ รวม `rate-limit.integration.test.ts` (ตะกร้า guest เกิน 60 → 429 + `Retry-After` ≤ 60, IP อื่นยัง 200 · ผู้ใช้ login บน IP เดียวกันนับแยกต่อบัญชี) และ `hardening.integration.test.ts` (`nosniff` ทุก response, `private, no-store` บนตะกร้า/ออเดอร์, sitemap มีเฉพาะสินค้าที่ขายอยู่ + เวลา ISO, migrate รันซ้ำได้)
+- ✅ Docker (`docker compose --profile app up --build -d --wait`, `E2E_BASE_URL=http://localhost:3000 bun run e2e`) รอบ 1: 81 ผ่าน 7 ข้าม · รอบ 2: 80 ผ่าน 1 fail (`after-sales` ไปหน้าอื่นก่อนตอบรีวิวบันทึกเสร็จ → แก้ให้รอ response) แล้ว `after-sales --repeat-each=2` ผ่าน 4/4
+- ✅ `e2e/a11y.spec.ts` (axe WCAG 2.1 A/AA ไม่มี serious/critical): หน้าแรก ค้นหา PDP ตะกร้า หมวด help sign-in/up `/en` (desktop+mobile) บัญชี/admin (desktop) · skip link ด้วยคีย์บอร์ด · headers (CSP `frame-ancestors 'none'`, `object-src 'none'`, nosniff, DENY, referrer, ไม่มี x-powered-by) · `robots.txt` ห้าม `/checkout` · `sitemap.xml` มี `/p/` + `hreflang="en"` (94 URL)
+- ✅ Browser บน Docker: หน้าแรก ค้นหา PDP (th/en) ไม่มี error/CSP violation ใน console
+- ✅ prod-local (`docker compose -p markethub-prod -f docker-compose.prod.yml -f docker-compose.prod.local.yml --env-file .env.prod.local up --build -d --wait`): ทุก service healthy · migrate "up to date" 694 ms รันซ้ำ 49 ms · `dist/ops/seed-geo.js` ใน container api ได้ 77/930/7,436 · `/api/health` ok ครบหลัง `storage:init` · CSP ชี้ `http://localhost:9100` ถูก
+- ✅ E2E กับ prod-local (`E2E_BASE_URL=http://localhost:3100 E2E_MAILPIT=… E2E_DATABASE_URL=…` หลัง seed): checkout, cart, catalog, a11y ผ่าน (catalog ต้อง recreate web หลัง seed เพราะเมนูหมวด cache 5 นาทีตอน DB ยังว่าง)
+- ✅ rate limit ผ่าน proxy จริงของ prod-local: ยิง `POST /api/cart/items` 130 ครั้งพร้อมกันจาก IP เดียว → 83 × 200, 47 × 429 · IP อื่น 200 · ตัวนับใน Redis แยกตามนาทีถูก
+- ✅ `bun run storage:check` ผ่าน 5/5 ทั้ง dev RustFS (:9000) และ prod-local (:9100): เขียน/อ่าน/ลบ, CORS preflight จาก APP_URL, presigned PUT, อ่านจาก public URL ไบต์ตรง, ไฟล์นอก `public/` ได้ 403
+- ✅ EXPLAIN ค้นหาบนสินค้า 5,103 ชิ้น (ตัวเลขใน techContext) ไม่ต้องเพิ่ม index
+- ✅ YAML ของ `ci.yml` และ compose ทั้ง 3 ไฟล์ parse ผ่าน (js-yaml)
+- ⚠️ ยังไม่ได้ทำ/ตรวจ: CI บน GitHub (ยังไม่มี remote) · R2 จริง + Coolify (ไม่มีบัญชี ทำตาม `docs/deploy.md`) · Lighthouse (ไม่มีในเครื่อง)
+
 ## 2026-12-11 · Phase 7B · Admin ตั้งค่าร้านค้า (หมวด/แบรนด์/attribute, หน้าแรก/แบนเนอร์, flash deal, คูปองร้าน, ค่าธรรมเนียม/ค่าส่ง, CSV) ✅
 - ✅ `bun run db:generate` ได้ migration 0014 แล้ว `bun run db:migrate` บน dev DB
 - ✅ `bun run typecheck` ผ่านทุก workspace · `bun run --filter web lint` ผ่าน · คีย์ th/en ตรงกัน · `bun run test` 120 pass (เพิ่ม `admin/rules.test.ts`: ช่วงดีล/ซ้อน, ช่วงวันรายงาน, CSV)

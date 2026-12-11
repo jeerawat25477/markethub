@@ -18,7 +18,7 @@ const primaryButton =
   "h-10 rounded-full bg-cta px-5 text-sm font-semibold text-cta-foreground hover:bg-cta-hover focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
 const secondaryButton =
   "h-10 rounded-full border bg-background px-5 text-sm font-medium hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
-const textButton = "text-sm text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
+const textButton = "text-sm text-link underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-60";
 
 type Editing = { mode: "create" } | { mode: "edit"; address: AddressDto } | null;
 
@@ -90,7 +90,7 @@ export function AddressBook({ initial, backHref }: { initial: AddressDto[]; back
           {addresses.map((a) => (
             <li key={a.id} data-testid="address-card" data-default={a.isDefault} className="flex flex-col gap-2 rounded-lg border bg-surface p-4 text-sm">
               <div className="flex items-center gap-2">
-                {a.isDefault ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-primary">{t("default")}</span> : null}
+                {a.isDefault ? <span className="rounded bg-primary/10 px-1.5 py-0.5 text-xs font-medium text-link">{t("default")}</span> : null}
                 {a.label ? <span className="text-xs text-muted-foreground">{a.label}</span> : null}
               </div>
               <p className="font-semibold">{a.recipientName}</p>

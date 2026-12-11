@@ -9,6 +9,7 @@
   --color-header: var(--mh-header);
   --color-header-muted: var(--mh-header-muted);
   --color-header-foreground: var(--mh-header-foreground);
+  --color-link: var(--mh-link);
   --color-cta: var(--mh-cta);
   --color-cta-hover: var(--mh-cta-hover);
   --color-cta-foreground: var(--mh-cta-foreground);
@@ -84,6 +85,7 @@
   --mh-surface: oklch(1 0 0);                  /* white product areas */
   --mh-price: oklch(0.2 0.02 255);
   --mh-deal: oklch(0.55 0.21 27);
+  --mh-link: oklch(0.45 0.13 245);             /* text links: amber is for buttons, too light as text (axe) */
   --mh-success: oklch(0.52 0.14 150);
   --mh-rating: oklch(0.75 0.16 70);
   --mh-shadow-card: 0 1px 2px oklch(0 0 0 / 0.06), 0 1px 3px oklch(0 0 0 / 0.08);
@@ -100,7 +102,8 @@
   --secondary: oklch(0.97 0 0);
   --secondary-foreground: oklch(0.205 0 0);
   --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
+  /* 0.5, not shadcn's 0.556: small grey text must keep 4.5:1 on the page and muted backgrounds (axe, Phase 8) */
+  --muted-foreground: oklch(0.5 0 0);
   --accent: oklch(0.97 0 0);
   --accent-foreground: oklch(0.205 0 0);
   --destructive: oklch(0.577 0.245 27.325);

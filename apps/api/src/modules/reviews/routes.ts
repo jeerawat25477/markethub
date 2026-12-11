@@ -13,6 +13,7 @@ import { db } from "@repo/db";
 import { guarded } from "../../lib/errors";
 import { storage } from "../../lib/services";
 import { authPlugin } from "../../lib/session";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import * as reviews from ".";
 
 const urlFor = (key: string) => storage.publicUrl(key);
@@ -31,6 +32,7 @@ export const reviewRoutes = new Elysia()
     { params: ProductSlugParams, query: ReviewListQuery, response: { 200: ReviewList, 404: ErrorResponse } },
   )
   .use(authPlugin)
+  .use(rateLimitPlugin)
   .guard({ auth: true }, (app) =>
     app
       .get("/api/account/reviews", ({ user }) => reviews.reviewable(user.id, urlFor), { response: { 200: ReviewableList, 401: ErrorResponse } })
@@ -41,7 +43,7 @@ export const reviewRoutes = new Elysia()
             await db.transaction((tx) => reviews.createReview(tx, user.id, body));
             return reviews.reviewable(user.id, urlFor);
           }, status),
-        { body: CreateReviewBody, response: { 200: ReviewableList, ...errors } },
+        { rateLimit: RATE_RULES.feedback, body: CreateReviewBody, response: { 200: ReviewableList, ...errors } },
       )
       .patch(
         "/api/reviews/:id",
@@ -50,6 +52,6 @@ export const reviewRoutes = new Elysia()
             await db.transaction((tx) => reviews.updateReview(tx, user.id, params.id, body));
             return reviews.reviewable(user.id, urlFor);
           }, status),
-        { params: ReviewIdParams, body: UpdateReviewBody, response: { 200: ReviewableList, ...errors } },
+        { rateLimit: RATE_RULES.feedback, params: ReviewIdParams, body: UpdateReviewBody, response: { 200: ReviewableList, ...errors } },
       ),
   );

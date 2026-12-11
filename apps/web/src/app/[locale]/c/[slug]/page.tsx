@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { alternatesFor } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
@@ -18,7 +19,7 @@ export async function generateMetadata({ params, searchParams }: PageProps<"/[lo
   await connection();
   const { result } = await load(slug, await searchParams);
   if (!result.category) return {};
-  return { title: pickName(result.category.name, locale), alternates: { canonical: `/c/${slug}` } };
+  return { title: pickName(result.category.name, locale), alternates: alternatesFor(locale, `/c/${slug}`) };
 }
 
 export default async function CategoryPage({ params, searchParams }: PageProps<"/[locale]/c/[slug]">) {

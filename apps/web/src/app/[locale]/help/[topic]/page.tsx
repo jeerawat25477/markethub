@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { alternatesFor } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { brand } from "@/config/brand";
@@ -13,7 +14,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/help/[to
   const { locale, topic } = await params;
   if (!isHelpTopic(topic)) return {};
   const t = await getTranslations({ locale, namespace: "Help" });
-  return { title: `${t(`topics.${topic}.title`)} · ${t("title")}` };
+  return { title: `${t(`topics.${topic}.title`)} · ${t("title")}`, alternates: alternatesFor(locale, `/help/${topic}`) };
 }
 
 export default async function HelpTopicPage({ params }: PageProps<"/[locale]/help/[topic]">) {
@@ -26,7 +27,7 @@ export default async function HelpTopicPage({ params }: PageProps<"/[locale]/hel
   return (
     <div className="mx-auto w-full max-w-3xl px-4 py-8">
       <nav aria-label={t("title")} className="mb-4 text-sm">
-        <Link href="/help" className="text-primary underline-offset-4 hover:underline">
+        <Link href="/help" className="text-link underline underline-offset-4 hover:decoration-2">
           {t("title")}
         </Link>
       </nav>

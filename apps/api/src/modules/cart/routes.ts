@@ -15,6 +15,7 @@ import { db } from "@repo/db";
 import { checkTypedCode, CouponRejected, resolveCoupons } from "../coupons/resolve";
 import { auth } from "../../lib/auth";
 import { storage } from "../../lib/services";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import { env } from "../../env";
 import * as q from "./queries";
 import { CART_COOKIE, GUEST_CART_DAYS, guestTokenFrom, hashGuestToken, newGuestToken } from "./token";
@@ -73,6 +74,7 @@ const couponErrors = { 404: ErrorResponse, 409: ErrorResponse, 422: CouponErrorR
 
 /** Guest and member carts. Never cached: every answer depends on the cookie. */
 export const cartRoutes = new Elysia({ prefix: "/api/cart" })
+  .use(rateLimitPlugin)
   .onBeforeHandle(({ set }) => {
     set.headers["cache-control"] = PRIVATE;
   })
@@ -88,7 +90,7 @@ export const cartRoutes = new Elysia({ prefix: "/api/cart" })
         const result = await q.addItem(cartId!, body.variantId, body.quantity);
         return { cart: await view(cartId), ...result };
       }, status),
-    { body: AddToCartBody, response: { 200: AddToCartResponse, ...errors } },
+    { rateLimit: RATE_RULES.cart, body: AddToCartBody, response: { 200: AddToCartResponse, ...errors } },
   )
   .patch(
     "/items/:variantId",
@@ -99,7 +101,7 @@ export const cartRoutes = new Elysia({ prefix: "/api/cart" })
         await q.setQuantity(cartId, params.variantId, body.quantity);
         return view(cartId);
       }, status),
-    { params: VariantIdParams, body: UpdateCartLineBody, response: { 200: CartDto, ...errors } },
+    { rateLimit: RATE_RULES.cart, params: VariantIdParams, body: UpdateCartLineBody, response: { 200: CartDto, ...errors } },
   )
   .delete(
     "/items/:variantId",
@@ -123,7 +125,7 @@ export const cartRoutes = new Elysia({ prefix: "/api/cart" })
         await q.setCartCoupon(cartId, body.storeId, await checkTypedCode(body.storeId, body.code, null, db));
         return view(cartId);
       }, status),
-    { body: ApplyCouponBody, response: { 200: CartDto, ...couponErrors } },
+    { rateLimit: RATE_RULES.cart, body: ApplyCouponBody, response: { 200: CartDto, ...couponErrors } },
   )
   .delete(
     "/coupons/:storeId",

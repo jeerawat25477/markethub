@@ -158,7 +158,10 @@ test("cancel before packing; receive, review and return one unit; the store sees
   await page.goto("/seller/reviews");
   await page.getByTestId("seller-review").first().getByTestId("review-reply").click();
   await page.getByTestId("review-reply-text").fill("ขอบคุณครับ");
+  // Wait for the reply to be saved before leaving the page (techContext: click then goto)
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && /\/reviews\/[^/]+\/reply$/.test(r.url()));
   await page.getByTestId("review-reply-send").click();
+  expect((await saved).ok()).toBeTruthy();
   await expect(page.getByTestId("review-reply")).toHaveCount(0);
   await page.goto("/seller/reviews?show=all");
   await expect(page.getByTestId("seller-review").first()).toContainText("ขอบคุณครับ");

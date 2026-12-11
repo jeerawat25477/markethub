@@ -20,7 +20,7 @@ export default async function SignUpPage({ params }: PageProps<"/[locale]/sign-u
       footer={
         <p>
           {t("haveAccount")}{" "}
-          <Link href="/sign-in" className="text-primary underline-offset-4 hover:underline">
+          <Link href="/sign-in" className="text-link underline underline-offset-4 hover:decoration-2">
             {t("signInSubmit")}
           </Link>
         </p>

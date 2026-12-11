@@ -85,7 +85,7 @@ export function AreaPicker({ value, onChange, error }: { value: GeoArea | null; 
           <button
             type="button"
             onClick={() => onChange(null)}
-            className="shrink-0 text-primary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+            className="shrink-0 text-link underline underline-offset-4 hover:decoration-2 focus-visible:outline-2 focus-visible:outline-ring"
           >
             {t("areaChange")}
           </button>

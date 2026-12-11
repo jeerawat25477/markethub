@@ -15,7 +15,7 @@ export default async function ForgotPasswordPage() {
     <AuthCard
       title={t("forgotTitle")}
       footer={
-        <Link href="/sign-in" className="text-primary underline-offset-4 hover:underline">
+        <Link href="/sign-in" className="text-link underline underline-offset-4 hover:decoration-2">
           {t("backToSignIn")}
         </Link>
       }

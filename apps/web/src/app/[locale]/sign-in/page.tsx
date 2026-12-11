@@ -25,7 +25,7 @@ export default async function SignInPage({ params, searchParams }: PageProps<"/[
       title={t("signInTitle")}
       footer={
         <div className="flex flex-col gap-3">
-          <Link href="/forgot-password" className="text-primary underline-offset-4 hover:underline">
+          <Link href="/forgot-password" className="text-link underline underline-offset-4 hover:decoration-2">
             {t("forgot")}
           </Link>
           <p className="text-muted-foreground">{t("noAccount")}</p>

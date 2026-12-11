@@ -1,6 +1,9 @@
 /**
- * Creates the dev bucket and its CORS rule (browser uploads via presigned PUT).
- * Safe to re-run. In production the R2 bucket and CORS are set in the Cloudflare dashboard.
+ * Creates the bucket and its CORS rule (browser uploads via presigned PUT) and makes
+ * public/* readable. Safe to re-run. Works on RustFS (dev) and Cloudflare R2: on R2 the
+ * bucket usually exists already (made in the dashboard) and public reads come from the
+ * bucket's public domain, not a policy, so that step is skipped (docs/deploy.md).
+ * Check the result with `bun run storage:check`.
  */
 import {
   CreateBucketCommand,
@@ -21,6 +24,7 @@ const s3 = new S3Client({
 });
 
 const Bucket = env.STORAGE_BUCKET;
+const isR2 = new URL(env.STORAGE_ENDPOINT).hostname.endsWith(".r2.cloudflarestorage.com");
 
 try {
   await s3.send(new HeadBucketCommand({ Bucket }));
@@ -49,6 +53,10 @@ await s3.send(
 console.log(`CORS set for ${env.APP_URL}`);
 
 // Anyone may read objects under public/ (product images, banners); everything else stays private.
+if (isR2) {
+  console.log("R2: no bucket policy; serve public/* through the bucket's public domain (STORAGE_PUBLIC_URL)");
+  process.exit(0);
+}
 await s3.send(
   new PutBucketPolicyCommand({
     Bucket,

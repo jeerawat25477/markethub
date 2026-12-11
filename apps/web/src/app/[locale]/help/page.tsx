@@ -1,11 +1,13 @@
 import type { Metadata } from "next";
+import { alternatesFor } from "@/lib/seo";
 import { getTranslations } from "next-intl/server";
 import { Link } from "@/i18n/navigation";
 import { HELP_TOPICS } from "@/lib/help";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/help">): Promise<Metadata> {
-  const t = await getTranslations({ locale: (await params).locale, namespace: "Help" });
-  return { title: t("title"), description: t("intro") };
+  const { locale } = await params;
+  const t = await getTranslations({ locale, namespace: "Help" });
+  return { title: t("title"), description: t("intro"), alternates: alternatesFor(locale, "/help") };
 }
 
 export default async function HelpPage() {

@@ -23,12 +23,14 @@
     "infra:up": "docker compose up -d --wait postgres redis storage mailpit && bun run storage:init",
     "infra:down": "docker compose down",
     "storage:init": "bun --env-file=.env scripts/init-storage.ts",
+    "storage:check": "bun --env-file=.env scripts/check-storage.ts",
     "user:role": "bun --env-file=.env scripts/user-role.ts",
     "db:seed:geo": "bun run --filter @repo/db db:seed:geo"
   },
   "devDependencies": {
     "@aws-sdk/client-s3": "^3.1188.0",
     "@repo/config": "workspace:*",
+    "@repo/storage": "workspace:*",
     "@types/bun": "latest",
     "drizzle-orm": "^0.45.4",
     "postgres": "^4.3.0",

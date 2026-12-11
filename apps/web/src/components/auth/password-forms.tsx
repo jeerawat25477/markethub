@@ -116,7 +116,7 @@ export function ResetPasswordForm({ token, linkError }: { token: string | null; 
           {t("resetSubmit")}
         </SubmitButton>
       ) : (
-        <Link href="/forgot-password" className="text-sm text-primary underline-offset-4 hover:underline">
+        <Link href="/forgot-password" className="text-sm text-link underline underline-offset-4 hover:decoration-2">
           {t("forgotSubmit")}
         </Link>
       )}

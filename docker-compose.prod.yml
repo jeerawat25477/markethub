@@ -1,0 +1,110 @@
+# Production stack (ADR-058): what Coolify runs, from images CI pushed to GHCR.
+#   docker compose -f docker-compose.prod.yml up -d --wait
+# Every secret and URL comes from the environment (Coolify → Environment Variables); see
+# .env.example and docs/deploy.md. Object storage is Cloudflare R2 and mail a real SMTP
+# server, so neither runs here. Only `web` is exposed: it serves the site and proxies /api.
+
+x-app-env: &app-env
+  NODE_ENV: production
+  DATABASE_URL: postgres://${POSTGRES_USER:-markethub}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-markethub}
+  REDIS_URL: redis://redis:6379
+  APP_URL: ${APP_URL:?}
+  BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
+  # Traefik (Coolify) and the web container sit in front of the API: trust the private ranges
+  AUTH_TRUSTED_PROXIES: ${AUTH_TRUSTED_PROXIES:-127.0.0.1/32,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+  STORAGE_ENDPOINT: ${STORAGE_ENDPOINT:?}
+  STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-}
+  STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:?}
+  STORAGE_REGION: ${STORAGE_REGION:-auto}
+  STORAGE_BUCKET: ${STORAGE_BUCKET:?}
+  STORAGE_ACCESS_KEY_ID: ${STORAGE_ACCESS_KEY_ID:?}
+  STORAGE_SECRET_ACCESS_KEY: ${STORAGE_SECRET_ACCESS_KEY:?}
+  SMTP_HOST: ${SMTP_HOST:?}
+  SMTP_PORT: ${SMTP_PORT:-587}
+  MAIL_FROM: ${MAIL_FROM:?}
+  MOCK_PAYMENT_SECRET: ${MOCK_PAYMENT_SECRET:?}
+  INTERNAL_JOB_SECRET: ${INTERNAL_JOB_SECRET:?}
+  COMMISSION_RATE_BPS: ${COMMISSION_RATE_BPS:-500}
+  RATE_LIMIT_ENABLED: ${RATE_LIMIT_ENABLED:-true}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-markethub}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: ${POSTGRES_DB:-markethub}
+    volumes: [pgdata:/var/lib/postgresql]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    # BullMQ needs keys kept, never evicted
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory-policy", "noeviction"]
+    volumes: [redisdata:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      retries: 20
+    restart: unless-stopped
+
+  # One-shot: applies migrations, then exits. The API starts only after it succeeds.
+  migrate:
+    image: ${IMAGE_PREFIX:?}-api:${IMAGE_TAG:-latest}
+    command: ["bun", "dist/ops/migrate.js"]
+    environment:
+      DATABASE_URL: postgres://${POSTGRES_USER:-markethub}:${POSTGRES_PASSWORD:?}@postgres:5432/${POSTGRES_DB:-markethub}
+    depends_on:
+      postgres: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    image: ${IMAGE_PREFIX:?}-api:${IMAGE_TAG:-latest}
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:4000/api/health/live').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  worker:
+    image: ${IMAGE_PREFIX:?}-worker:${IMAGE_TAG:-latest}
+    environment:
+      <<: *app-env
+      API_INTERNAL_URL: http://api:4000
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "bun", "-e", "fetch('http://localhost:4001/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 6
+      start_period: 10s
+    restart: unless-stopped
+
+  web:
+    image: ${IMAGE_PREFIX:?}-web:${IMAGE_TAG:-latest}
+    environment:
+      API_INTERNAL_URL: http://api:4000
+      APP_URL: ${APP_URL:?}
+    ports: ["${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://localhost:3000/robots.txt').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      retries: 6
+      start_period: 15s
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  redisdata:

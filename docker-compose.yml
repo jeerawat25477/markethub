@@ -85,6 +85,9 @@ services:
       dockerfile: apps/web/Dockerfile
       args:
         API_INTERNAL_URL: http://api:4000
+        APP_URL: ${APP_URL:-http://localhost:3000}
+        STORAGE_PUBLIC_URL: ${STORAGE_PUBLIC_URL:-http://localhost:9000/markethub}
+        STORAGE_PUBLIC_ENDPOINT: ${STORAGE_PUBLIC_ENDPOINT:-http://localhost:9000}
     environment:
       API_INTERNAL_URL: http://api:4000
     ports: ["3000:3000"]

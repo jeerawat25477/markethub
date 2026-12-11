@@ -22,14 +22,13 @@
     "signIn": "เข้าสู่ระบบ",
     "hello": "สวัสดี, {name}",
     "account": "บัญชีและรายการ",
-    "accountMenu": "เมนูบัญชี",
     "myAccount": "บัญชีของฉัน",
     "profile": "ข้อมูลส่วนตัว",
     "addresses": "สมุดที่อยู่",
     "signOut": "ออกจากระบบ",
     "signedOut": "ออกจากระบบแล้ว",
     "cart": "ตะกร้า",
-    "cartCount": "{count, plural, =0 {ตะกร้าว่าง} other {ตะกร้า # ชิ้น}}",
+    "cartItems": "{count, plural, =0 {ว่าง} other {# ชิ้น}}",
     "wishlist": "รายการโปรด",
     "orders": "คำสั่งซื้อ",
     "sell": "ขายสินค้ากับเรา",
@@ -1666,5 +1665,9 @@
     "prev": "ก่อนหน้า",
     "next": "ถัดไป",
     "pageOf": "หน้า {page} จาก {count}"
+  },
+  "Common": {
+    "rateLimited": "ทำรายการบ่อยเกินไป ลองใหม่ในอีก {seconds} วินาที",
+    "skipToContent": "ข้ามไปที่เนื้อหา"
   }
 }

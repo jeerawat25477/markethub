@@ -48,7 +48,7 @@ export function AccountMenu() {
 
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className={linkClass} aria-label={t("accountMenu")} data-testid="account-menu">
+      <DropdownMenuTrigger className={linkClass} data-testid="account-menu">
         <span className="flex flex-col items-start">
           <span className="max-w-32 truncate text-xs text-header-foreground/80">{t("hello", { name: data.user.name })}</span>
           <span className="font-semibold">{t("account")}</span>

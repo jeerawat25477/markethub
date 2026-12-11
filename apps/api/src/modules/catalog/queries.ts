@@ -14,8 +14,12 @@ const rows = async <T>(query: SQL) => (await db.execute(query)) as unknown as T[
 
 const VISIBLE = sql`p.status = 'active' and p.deleted_at is null and s.status = 'active'`;
 
-/** Joins that give one row per product with its cheapest effective variant, stock and first image. */
-const CARD_FROM = sql`
+/**
+ * Joins that give one row per product with its cheapest effective variant and stock.
+ * Facets stop here; cards add the first image (IMAGE_JOIN). Leaving it out of the four
+ * facet queries saves a lateral lookup per product (Phase 8 EXPLAIN, techContext).
+ */
+const PRICE_STOCK_FROM = sql`
   from products p
   join stores s on s.id = p.store_id
   join lateral (
@@ -35,11 +39,16 @@ const CARD_FROM = sql`
     select coalesce(sum(i.on_hand - i.reserved), 0)::int as available
     from inventory i join product_variants v2 on v2.id = i.variant_id
     where v2.product_id = p.id and v2.is_active
-  ) stock on true
+  ) stock on true`;
+
+const IMAGE_JOIN = sql`
   left join lateral (
     select coalesce(m.thumb_key, m.storage_key) as storage_key, pi.alt from product_images pi join media_assets m on m.id = pi.media_asset_id and m.status <> 'failed'
     where pi.product_id = p.id order by pi.position limit 1
   ) img on true`;
+
+/** Product cards: price, stock and the first image. */
+const CARD_FROM = sql`${PRICE_STOCK_FROM} ${IMAGE_JOIN}`;
 
 const CARD_COLUMNS = sql`
   p.id, p.slug, p.title, p.rating_avg as "ratingAvg", p.rating_count as "ratingCount", p.sold_count as "soldCount",
@@ -108,25 +117,25 @@ export async function searchProducts(f: SearchFilters) {
     // Category facet: top-level categories, counted over the text match only
     rows<FacetRow>(sql`
       select root.slug, root.name_th as "nameTh", root.name_en as "nameEn", count(*)::int as count
-      ${CARD_FROM}
+      ${PRICE_STOCK_FROM}
       join categories c on c.id = p.category_id
       join categories root on root.id = coalesce(c.parent_id, c.id)
       where ${where(...base, byBrand, byStore, byPrice, byRating, byStock)}
       group by root.slug, root.name_th, root.name_en, root.sort_order order by root.sort_order`),
     rows<FacetRow>(sql`
       select b.slug, b.name as "nameTh", b.name as "nameEn", count(*)::int as count
-      ${CARD_FROM}
+      ${PRICE_STOCK_FROM}
       join brands b on b.id = p.brand_id
       where ${where(...base, byCategory, byStore, byPrice, byRating, byStock)}
       group by b.slug, b.name order by count desc, b.name`),
     rows<FacetRow>(sql`
       select s.slug, s.name as "nameTh", s.name as "nameEn", count(*)::int as count
-      ${CARD_FROM}
+      ${PRICE_STOCK_FROM}
       where ${where(...base, byCategory, byBrand, byPrice, byRating, byStock)}
       group by s.slug, s.name order by count desc, s.name`),
     rows<{ min: number | null; max: number | null }>(sql`
       select min(best.effective)::int as min, max(best.effective)::int as max
-      ${CARD_FROM}
+      ${PRICE_STOCK_FROM}
       where ${where(...base, byCategory, byBrand, byStore, byRating, byStock)}`),
   ]);
 
@@ -139,7 +148,7 @@ export async function searchProducts(f: SearchFilters) {
   // A page past the end has no rows to carry the window count; count separately.
   async function countOnly() {
     const [r] = await rows<{ total: number }>(sql`
-      select count(*)::int as total ${CARD_FROM}
+      select count(*)::int as total ${PRICE_STOCK_FROM}
       where ${where(...base, byCategory, byBrand, byStore, byPrice, byRating, byStock)}`);
     return r?.total ?? 0;
   }
@@ -289,3 +298,18 @@ export async function categoryWithParent(slug: string) {
   return row ?? null;
 }
 export type CardRowList = CardRow[];
+
+/** Slugs and last change (ISO, UTC) of every listed category and on-sale product, newest first. */
+export async function sitemapEntries(maxProducts: number) {
+  const [categories, products] = await Promise.all([
+    rows<{ slug: string; updatedAt: string }>(sql`
+      select c.slug, to_char(c.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "updatedAt" from categories c
+      where exists (select 1 from products p join stores s on s.id = p.store_id where ${VISIBLE} and p.category_id = c.id)
+         or c.parent_id is null
+      order by c.slug`),
+    rows<{ slug: string; updatedAt: string }>(sql`
+      select p.slug, to_char(p.updated_at at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as "updatedAt" from products p join stores s on s.id = p.store_id
+      where ${VISIBLE} order by p.updated_at desc limit ${maxProducts}`),
+  ]);
+  return { categories, products };
+}

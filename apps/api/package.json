@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "bun --env-file=../../.env --watch src/index.ts",
-    "build": "bun build src/index.ts --target bun --outdir dist",
+    "build": "bun build src/index.ts src/ops/migrate.ts src/ops/user-role.ts src/ops/seed-geo.ts --target bun --outdir dist --root src",
     "start": "bun dist/index.js",
     "typecheck": "bun --bun tsc --noEmit"
   },
@@ -17,6 +17,7 @@
     "@repo/queue": "workspace:*",
     "@repo/storage": "workspace:*",
     "drizzle-orm": "^0.45.4",
+    "postgres": "^4.3.0",
     "elysia": "1.4.30"
   },
   "devDependencies": {

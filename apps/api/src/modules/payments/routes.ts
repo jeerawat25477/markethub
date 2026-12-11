@@ -3,6 +3,7 @@ import { Elysia } from "elysia";
 import { ErrorResponse, MockCompleteBody, WebhookResult, MockCompleteResponse, MockPaymentDto, PaymentRefParams } from "@repo/contracts";
 import { enqueueOutbox } from "../../lib/outbox";
 import { authPlugin } from "../../lib/session";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import { mockPayment } from "../orders/queries";
 import { paymentProvider } from "./provider";
 import { PaymentNotFound, settle } from "./settle";
@@ -28,6 +29,7 @@ export const paymentRoutes = new Elysia({ prefix: "/api/payments" })
     { parse: "text", response: { 200: WebhookResult, 401: ErrorResponse, 404: ErrorResponse } },
   )
   .use(authPlugin)
+  .use(rateLimitPlugin)
   .guard({ auth: true }, (app) =>
     app
       .get(
@@ -50,7 +52,7 @@ export const paymentRoutes = new Elysia({ prefix: "/api/payments" })
           });
           return { orderId: payment.orderId };
         },
-        { params: PaymentRefParams, body: MockCompleteBody, response: { 200: MockCompleteResponse, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse } },
+        { rateLimit: RATE_RULES.pay, params: PaymentRefParams, body: MockCompleteBody, response: { 200: MockCompleteResponse, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse } },
       ),
   );
 

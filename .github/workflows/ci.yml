@@ -1,9 +1,16 @@
 name: CI
 
+# Every layer before anything ships (ADR-060): static checks and unit tests, API integration
+# tests against real Postgres/Redis/storage, and the Playwright suite against the Docker
+# stack. Only when all three pass does `main` push images to GHCR and trigger Coolify.
 on:
   push:
     branches: [main]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   check:
@@ -14,13 +21,54 @@ jobs:
         with:
           bun-version: 1.4.3
       - run: bun install --frozen-lockfile
+      - run: cp .env.ci .env
       - run: bun run typecheck
       - run: bun run --filter web lint
       - run: bun run test
       - run: bun run build
 
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      # Throwaway values only (.env.ci is committed); same services as local development
+      - run: cp .env.ci .env
+      - run: bun run infra:up
+      - run: bun run test:integration
+
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.3
+      - run: bun install --frozen-lockfile
+      - run: cp .env.ci .env
+      - run: bun run infra:up
+      - run: bun run db:migrate && bun run db:seed
+      # The production builds of api, worker and web, as Docker runs them
+      - run: docker compose --profile app up --build -d --wait
+      - run: cd apps/web && node node_modules/@playwright/test/cli.js install --with-deps chromium
+      - run: bun run e2e
+        env:
+          E2E_BASE_URL: http://localhost:3000
+      - if: failure()
+        run: docker compose --profile app logs --tail 200 api worker web
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-results
+          path: apps/web/test-results
+          retention-days: 7
+
   docker:
-    needs: check
+    needs: [check, integration, e2e]
     runs-on: ubuntu-latest
     if: github.event_name == 'push'
     permissions:
@@ -29,9 +77,9 @@ jobs:
     strategy:
       matrix:
         include:
-          - { image: api, file: apps/api/Dockerfile, args: "APP=api" }
-          - { image: worker, file: apps/api/Dockerfile, args: "APP=worker" }
-          - { image: web, file: apps/web/Dockerfile, args: "API_INTERNAL_URL=http://api:4000" }
+          - { image: api, file: apps/api/Dockerfile, app: api }
+          - { image: worker, file: apps/api/Dockerfile, app: worker }
+          - { image: web, file: apps/web/Dockerfile, app: web }
     steps:
       - uses: actions/checkout@v4
       - uses: docker/login-action@v3
@@ -39,15 +87,27 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      - id: repo
-        run: echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+      - id: meta
+        run: |
+          echo "name=${GITHUB_REPOSITORY,,}" >> "$GITHUB_OUTPUT"
+          echo "sha=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"
       - uses: docker/build-push-action@v6
         with:
           context: .
           file: ${{ matrix.file }}
-          build-args: ${{ matrix.args }}
+          # The web image fixes its public URLs at build time (rewrites, CSP, HSTS): repository
+          # variables, see docs/deploy.md. api/worker read everything at runtime.
+          build-args: |
+            APP=${{ matrix.app }}
+            API_INTERNAL_URL=http://api:4000
+            APP_URL=${{ vars.APP_URL }}
+            STORAGE_PUBLIC_URL=${{ vars.STORAGE_PUBLIC_URL }}
+            STORAGE_PUBLIC_ENDPOINT=${{ vars.STORAGE_PUBLIC_ENDPOINT }}
+            STORAGE_ENDPOINT=${{ vars.STORAGE_ENDPOINT }}
           push: true
-          tags: ghcr.io/${{ steps.repo.outputs.name }}-${{ matrix.image }}:latest
+          tags: |
+            ghcr.io/${{ steps.meta.outputs.name }}-${{ matrix.image }}:latest
+            ghcr.io/${{ steps.meta.outputs.name }}-${{ matrix.image }}:sha-${{ steps.meta.outputs.sha }}
 
   deploy:
     needs: docker
@@ -60,4 +120,6 @@ jobs:
     steps:
       - name: Trigger Coolify deploy
         if: ${{ env.COOLIFY_WEBHOOK != '' }}
-        run: curl -fsS -X GET "$COOLIFY_WEBHOOK" -H "Authorization: Bearer $COOLIFY_TOKEN"
+        # Block scalar: a plain YAML value can't contain ": " (the header)
+        run: |
+          curl -fsS -X GET "$COOLIFY_WEBHOOK" -H "Authorization: Bearer $COOLIFY_TOKEN"

@@ -54,6 +54,13 @@ export const InternalEnv = T.Object({
   INTERNAL_JOB_SECRET: T.String({ minLength: 32 }),
 });
 
+/** Per-caller limits on write routes, counted in Redis (ADR-055). */
+export const RateLimitEnv = T.Object({
+  RATE_LIMIT_ENABLED: T.Boolean({ default: true }),
+  /** Key prefix; integration runs use their own so counts never carry over between runs. */
+  RATE_LIMIT_PREFIX: T.String({ default: "rl", minLength: 1 }),
+});
+
 export const RuntimeEnv = T.Object({
   NODE_ENV: T.Union([T.Literal("development"), T.Literal("test"), T.Literal("production")], {
     default: "development",

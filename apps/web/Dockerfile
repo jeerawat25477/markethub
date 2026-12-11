@@ -14,9 +14,15 @@ COPY packages/ui/package.json packages/ui/
 RUN bun install --frozen-lockfile
 
 FROM deps AS build
-# Rewrites (/api/* -> Elysia) are resolved at build time
+# Rewrites (/api/* -> Elysia) and security headers (CSP origins, HSTS) are fixed at build time
 ARG API_INTERNAL_URL=http://api:4000
-ENV API_INTERNAL_URL=$API_INTERNAL_URL NEXT_TELEMETRY_DISABLED=1
+ARG APP_URL=http://localhost:3000
+ARG STORAGE_PUBLIC_URL=
+ARG STORAGE_PUBLIC_ENDPOINT=
+# R2: the browser uploads straight to STORAGE_ENDPOINT when there is no public endpoint
+ARG STORAGE_ENDPOINT=
+ENV API_INTERNAL_URL=$API_INTERNAL_URL APP_URL=$APP_URL STORAGE_PUBLIC_URL=$STORAGE_PUBLIC_URL \
+    STORAGE_PUBLIC_ENDPOINT=$STORAGE_PUBLIC_ENDPOINT STORAGE_ENDPOINT=$STORAGE_ENDPOINT NEXT_TELEMETRY_DISABLED=1
 COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps/web apps/web

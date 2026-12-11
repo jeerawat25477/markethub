@@ -18,7 +18,7 @@
 | 6 | หลังการขาย + Ledger (`phases/phase-6.md`) | ✅ เสร็จ |
 | 7A | Admin ดูแลธุรกรรม: dashboard, ตรวจสินค้า, ร้าน/ผู้ใช้, ออเดอร์/เงิน, payout, รีวิว, audit, คิวงาน (`phases/phase-7a.md`) | ✅ เสร็จ |
 | 7B | Admin ตั้งค่าร้านค้า: หมวด/แบรนด์/attribute, หน้าแรก/banner, flash deal + คูปองร้าน, ค่าส่ง/ภาษี/ค่าธรรมเนียม, export CSV (`phases/phase-7b.md`) | ✅ เสร็จ |
-| 8 | Hardening + Deploy | ⬜ |
+| 8 | Hardening + Deploy: rate limit, security headers, SEO, a11y, prod compose, CI ครบชั้น (`phases/phase-8.md`) | ✅ เสร็จส่วนโค้ด · รอตรวจ R2/Coolify/CI บน GitHub |
 
 สัญลักษณ์: ⬜ ยังไม่เริ่ม · 🟡 กำลังทำ · ✅ เสร็จและมีหลักฐานใน progress.md
 

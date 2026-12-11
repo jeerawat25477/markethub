@@ -1,3 +1,6 @@
+/** Window event raised on a 429; RateLimitNotice turns it into a toast. */
+export const RATE_LIMITED_EVENT = "markethub:rate-limited";
+
 /** Browser calls to our API (same origin, session cookie included). */
 export type ApiResult<T> =
   | { data: T; error: null }
@@ -17,6 +20,10 @@ export async function apiSend<T>(
       cache: "no-store",
     });
     const json = await res.json().catch(() => null);
+    if (res.status === 429) {
+      const seconds = Math.max(1, Number(res.headers.get("retry-after")) || 60);
+      window.dispatchEvent(new CustomEvent(RATE_LIMITED_EVENT, { detail: { seconds } }));
+    }
     if (!res.ok) return { data: null, error: { code: typeof json?.error === "string" ? json.error : null, status: res.status, body: json } };
     return { data: json as T, error: null };
   } catch {

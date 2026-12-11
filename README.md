@@ -139,5 +139,10 @@ Brand name, logo text and company details: `apps/web/src/config/brand.ts`. Colou
 docker compose --profile app up --build   # full stack: web, api, worker + infra
 ```
 
-CI (`.github/workflows/ci.yml`): typecheck → lint → unit tests → build → push api/worker/web images to GHCR → trigger Coolify.
-Add repo secrets `COOLIFY_WEBHOOK` and `COOLIFY_TOKEN` to enable the deploy step.
+CI (`.github/workflows/ci.yml`): checks + unit tests, integration tests and the Playwright suite run in parallel; on `main` only when all pass, the api/worker/web images go to GHCR and Coolify is triggered.
+
+Production: `docker-compose.prod.yml` (migrate one-shot → api, worker, web) on Coolify with Cloudflare R2. Step by step, including R2, GitHub variables/secrets, first admin, backups and rollback: [docs/deploy.md](docs/deploy.md).
+
+```bash
+bun run storage:check   # proves the bucket works as the site uses it (CORS, presigned upload, public URL)
+```

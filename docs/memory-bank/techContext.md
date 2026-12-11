@@ -104,7 +104,17 @@
 - **E2E ที่บันทึกแล้วรอ `router.refresh()` บน dev:** หน้า admin render ใหม่ 7–12 วิ ใน dev ให้ assertion หลังบันทึกมีงบ 30 วิ (`SAVED` ใน `admin-settings.spec.ts`) · Docker เร็วกว่ามาก
 - **E2E ที่แก้ค่ากลาง (หน้าแรก ค่าธรรมเนียม ดีล):** รันเฉพาะ desktop และคืนค่าใน `finally` · ห้ามแตะค่าส่งกลางใน E2E เพราะ `checkout.spec` นับค่าส่งอยู่
 
+- **axe `label-content-name-mismatch` กับป้ายไทย:** ภาษาไทยไม่มีช่องว่าง aria-label ที่ "ขึ้นต้นด้วย" ข้อความที่เห็นก็ยังไม่ผ่าน ให้เลิกใช้ aria-label แล้วใส่ข้อความเสริมใน `sr-only` แทน (ปุ่มตะกร้า, เมนูบัญชี)
+- **สี `text-primary` (amber) ใช้เป็นลิงก์ไม่ได้:** contrast ไม่ถึง 4.5:1 บนพื้นขาว ใช้ `text-link` และลิงก์ในเนื้อความต้องขีดเส้นใต้เสมอ (axe `link-in-text-block`)
+- **Security headers ของเว็บสร้างตอน build:** `next.config.ts` อ่าน `APP_URL`/`STORAGE_*` ตอน `next build` ต้องส่งเป็น build arg ของ Docker (compose, CI ใช้ repository variables) ไม่งั้น CSP บล็อกรูปและการอัปโหลด
+- **`getIP` ของ Better Auth คืน 127.0.0.1 ใน dev/test เมื่อหา IP ไม่ได้:** `clientIp()` จึงถือ loopback เป็น "ไม่รู้" (ไม่จำกัด) · production เชื่อ 10.0.0.0/8 จึงห้ามใช้ 10.x เป็น IP ปลอมใน E2E (ใช้ 100.64.0.0/10)
+- **rate limit เป็น fixed window:** ยิงคร่อมนาทีจะเห็นผ่านได้ถึง 2 เท่าของ limit ทดสอบให้รอต้นนาทีหรือยิงเกิน 2 เท่า
+- **E2E กับ stack อื่น:** `E2E_BASE_URL`, `E2E_MAILPIT`, `E2E_DATABASE_URL` (เช่น prod-local ที่ :3100/:8125/:15433)
+- **`run:` ใน GitHub Actions ที่มี `": "` (เช่น header):** YAML ตีความเป็น mapping ใช้ block scalar `run: |`
+- **ประสิทธิภาพค้นหา (EXPLAIN, 2026-12-11):** สินค้า 5,103 ชิ้น (seed ×80 ใน DB test) ทั้งหน้า ~210 ms, ค้นคำไทย 36 ms, อังกฤษ 5 ms, กรองหมวด ~120 ms, เรียงราคา ~125 ms, หน้า 5 ~480 ms (ทุกแถวตรงเงื่อนไข) · index ที่ใช้: trigram, variant, inventory pkey · facet ไม่ join รูปแล้ว (`PRICE_STOCK_FROM`) · เกิน ~50,000 สินค้าควรมีตาราง card ที่คำนวณไว้ หรือ search engine แยก
+
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ
 - R2 จริงยังไม่มี key ตอน dev ใช้ RustFS (ADR-008) และ key ของ dev อยู่ใน `.env.example`
-- CI deploy ต้องมี secret `COOLIFY_WEBHOOK` และ `COOLIFY_TOKEN` ใน GitHub
+- CI deploy ต้องมี secret `COOLIFY_WEBHOOK` และ `COOLIFY_TOKEN` ใน GitHub และ repository variables สำหรับ build arg ของ web (`docs/deploy.md`)
+- `.env.ci` commit ได้เพราะมีแต่ค่าทิ้งสำหรับ CI · `.env.prod.local` (ลอง prod ในเครื่อง) อยู่ใน `.gitignore` ผ่าน `.env*.local`

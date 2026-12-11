@@ -1,4 +1,4 @@
-import { Elysia } from "elysia";
+import { Elysia, t } from "elysia";
 import { sql } from "drizzle-orm";
 import { db } from "@repo/db";
 import { ErrorResponse, HealthResponse, TestEmailBody, TestEmailResponse } from "@repo/contracts";
@@ -17,6 +17,8 @@ async function probe(fn: () => Promise<unknown>) {
 }
 
 export const systemRoutes = new Elysia({ prefix: "/api" })
+  // Liveness for container health checks: the process answers. /health also checks every dependency
+  .get("/health/live", () => ({ status: "ok" as const }), { response: { 200: t.Object({ status: t.Literal("ok") }) } })
   .get(
     "/health",
     async ({ set }) => {

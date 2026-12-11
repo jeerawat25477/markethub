@@ -25,7 +25,8 @@ await migrate(drizzle(conn), { migrationsFolder: "packages/db/drizzle" });
 await conn.end();
 console.log(`migrated ${testName}`);
 
-const env = { ...process.env, DATABASE_URL: testUrl.toString(), INTEGRATION_DB: "1" };
+// Own rate-limit keys per run: the counters live in the shared dev Redis
+const env = { ...process.env, DATABASE_URL: testUrl.toString(), INTEGRATION_DB: "1", RATE_LIMIT_PREFIX: `rl-it-${Date.now()}` };
 const run = (cmd: string[]) => Bun.spawnSync(cmd, { env, stdout: "inherit", stderr: "inherit" }).exitCode;
 
 if (run(["bun", "packages/db/src/seed/index.ts"]) !== 0) process.exit(1);

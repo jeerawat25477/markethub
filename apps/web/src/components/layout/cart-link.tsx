@@ -13,7 +13,6 @@ export function CartLink() {
   return (
     <Link
       href="/cart"
-      aria-label={t("cartCount", { count: shown })}
       data-testid="cart-link"
       className="relative flex items-end gap-1 rounded-sm px-1 py-1 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-cta"
     >
@@ -27,7 +26,9 @@ export function CartLink() {
           {count === null ? "" : shown > 99 ? "99+" : shown}
         </span>
       </span>
-      <span className="hidden sm:inline">{t("cart")}</span>
+      {/* The name comes from this text, so it always contains what is shown (WCAG 2.5.3) */}
+      <span className="sr-only sm:not-sr-only">{t("cart")}</span>
+      <span className="sr-only">{t("cartItems", { count: shown })}</span>
     </Link>
   );
 }

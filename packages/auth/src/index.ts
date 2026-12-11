@@ -1,6 +1,6 @@
 import { betterAuth } from "better-auth";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
-import { createAuthMiddleware } from "better-auth/api";
+import { createAuthMiddleware, getIP } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import type { AuthEnv, Static } from "@repo/config";
 import type { db as Db, schema as Schema } from "@repo/db";
@@ -107,9 +107,23 @@ export function createAuth({ db, schema, env, sendMail, onSessionCreated }: Crea
     rateLimit: { enabled: true, storage: "database", window: 60, max: 100 },
     advanced: {
       cookiePrefix: "mh",
-      ipAddress: { trustedProxies: env.AUTH_TRUSTED_PROXIES.split(",").map((s) => s.trim()).filter(Boolean) },
+      ipAddress: { trustedProxies: trustedProxyList(env.AUTH_TRUSTED_PROXIES) },
     },
   });
+}
+
+/** Parses AUTH_TRUSTED_PROXIES (comma-separated CIDRs). */
+export const trustedProxyList = (value: string) => value.split(",").map((s) => s.trim()).filter(Boolean);
+
+/**
+ * The client IP exactly as Better Auth's rate limiter sees it: the right-most
+ * x-forwarded-for entry outside the trusted proxies (ADR-021). Null when unknown;
+ * Better Auth's loopback fallback for dev/test counts as unknown, so local traffic
+ * is never pooled into one bucket.
+ */
+export function clientIp(headers: Headers, trustedProxies: string[]): string | null {
+  const ip = getIP(headers, { advanced: { ipAddress: { trustedProxies, ipv6Subnet: 64 } } });
+  return ip && ip !== "127.0.0.1" && ip !== "::1" ? ip : null;
 }
 
 export type Auth = ReturnType<typeof createAuth>;

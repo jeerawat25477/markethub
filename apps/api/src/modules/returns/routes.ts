@@ -6,6 +6,7 @@ import { rows, type Tx } from "../cart/queries";
 import { guarded } from "../../lib/errors";
 import { storage } from "../../lib/services";
 import { authPlugin } from "../../lib/session";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import { getOrder } from "../orders/queries";
 import { cancelReturn, shipBack } from "./actions";
 import { listMine } from "./queries";
@@ -16,6 +17,7 @@ const errors = { 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422
 /** The buyer's returns. Asking for one lives under the order (`/api/orders/:id/seller-orders/:sellerOrderId/returns`). */
 export const returnRoutes = new Elysia({ prefix: "/api/returns" })
   .use(authPlugin)
+  .use(rateLimitPlugin)
   .guard({ auth: true }, (app) =>
     app
       .get("/", ({ user }) => listMine(user.id), { response: { 200: MyReturnList, 401: ErrorResponse } })
@@ -29,7 +31,7 @@ export const returnRoutes = new Elysia({ prefix: "/api/returns" })
             });
             return (await getOrder(user.id, orderId, urlFor))!;
           }, status),
-        { params: ReturnIdParams, body: ShipBackBody, response: { 200: OrderDetailDto, ...errors } },
+        { rateLimit: RATE_RULES.feedback, params: ReturnIdParams, body: ShipBackBody, response: { 200: OrderDetailDto, ...errors } },
       )
       .post(
         "/:id/cancel",

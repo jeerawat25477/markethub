@@ -54,6 +54,7 @@ import {
 import { db } from "@repo/db";
 import { guarded } from "../../lib/errors";
 import { authPlugin } from "../../lib/session";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import { storage } from "../../lib/services";
 import * as fulfillment from "../orders/fulfillment";
 import * as coupons from "./coupons";
@@ -75,6 +76,7 @@ const errors = { 401: ErrorResponse, 403: ErrorResponse, 404: ErrorResponse, 409
 /** Seller Center API: the caller's own store only (store_members), `store:manage` permission. */
 export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
   .use(authPlugin)
+  .use(rateLimitPlugin)
   .guard({ permission: "store:manage" }, (app) =>
     app
       // ---- Store ----
@@ -97,6 +99,7 @@ export const sellerRoutes = new Elysia({ prefix: "/api/seller" })
       })
       // ---- Uploads ----
       .post("/uploads/presign", ({ user, body, status }) => guarded(async () => media.presign(await sellerContext(user.id, true), body), status), {
+        rateLimit: RATE_RULES.upload,
         body: SellerPresignBody,
         response: { 200: PresignUploadResponse, ...errors },
       })

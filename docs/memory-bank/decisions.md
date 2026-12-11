@@ -299,3 +299,33 @@
 - **บริบท:** ผู้ใช้เลือกรายงาน ออเดอร์, การเงิน (การชำระ/คืนเงิน + ยอดต่อร้าน), สต็อก และ audit log
 - **ตัดสินใจ:** `GET /api/admin/reports/:kind` (orders, inventory-movements, audit · `orders:read:any`) และ `/reports/finance/:kind` (payments, refunds, store-balances · `finance:manage`) · `from`/`to` เป็นวันตามเวลาไทยรวมปลาย ≤ 366 วัน (422 `range_too_long`/`bad_range`/`bad_date`) · `toCsv` เดิม (BOM, กันสูตร spreadsheet) · เงินเป็นบาท 2 ตำแหน่ง · สร้างใน request จำกัด 50,000 แถว (422 `too_many_rows`) · audit `report.export {from, to, rows}` · ชื่อไฟล์ `markethub-<kind>-<from>_<to>.csv`
 - **ผล:** ไม่มีรายงานตั้งเวลา/ส่งอีเมล · ถ้าต้องการช่วงที่มากกว่านี้ต้องย้ายไปทำในคิว
+
+## ADR-055 · 2026-12-11 · Rate limit ของ route เขียนใน Redis
+- **บริบท:** Phase 8 ต้องกันสคริปต์ยิง checkout/สั่งซื้อ/endpoint เขียน · login/สมัครใช้ rate limit ของ Better Auth อยู่แล้ว (ADR-021) · ผู้ใช้เลือกเก็บตัวนับใน Redis
+- **ตัดสินใจ:** `apps/api/src/lib/rate-limit.ts` fixed window ต่อ 60 วิ ด้วย Lua `INCR` + `EXPIRE` รอบเดียว key `<RATE_LIMIT_PREFIX>:<rule>:<caller>:<bucket>` · กฎ: placeOrder 10, checkout 30, pay 20, cart 60, upload 30, feedback (รีวิว/ยกเลิก/ขอคืน/ส่งคืน) 10 · caller = hash ของ session cookie ถ้า login ไม่งั้น IP จาก `clientIp()` ใน `@repo/auth` (ขวาสุดที่ไม่อยู่ใน `AUTH_TRUSTED_PROXIES`) · ไม่รู้ IP หรือเป็น loopback = ไม่จำกัด · Redis error หรือช้าเกิน 250 ms = ปล่อยผ่าน (fail-open + log warn) · ใช้ผ่าน macro `rateLimit:` ของ Elysia ใน `beforeHandle` (body ผิดได้ 422 ก่อน ไม่นับ) · ตอบ 429 `{error:"rate_limited"}` + `Retry-After` · เว็บแสดง toast เดียว (`RateLimitNotice`) · ปิดได้ด้วย `RATE_LIMIT_ENABLED=false`
+- **ผล:** **ไม่จำกัดการค้นหา** (ต่างจากแผน) เพราะหน้า search เป็น SSR: request มาจาก server ของ Next IP เดียว ทุกคนจะใช้ bucket เดียว · fixed window ยอมให้ช่วงรอยต่อนาทีได้ถึง 2 เท่าของ limit · E2E ใช้ IP ปลอมจาก 100.64.0.0/10 ที่ไม่อยู่ในรายการ proxy ที่เชื่อ
+
+## ADR-056 · 2026-12-11 · Security headers และ CSP แบบคงที่
+- **บริบท:** ผู้ใช้เลือก CSP คงที่ (ไม่ใช้ nonce) เพื่อให้หน้าสาธารณะยัง cache ได้
+- **ตัดสินใจ:** `apps/web/src/lib/security-headers.ts` สร้างตอน build ใน `next.config.ts` `headers()` สำหรับทุก path: `default-src 'self'`, `script-src 'self' 'unsafe-inline'` (+`'unsafe-eval'` เฉพาะ dev), `style-src 'self' 'unsafe-inline'`, `img-src 'self' data: blob: <origin รูป>`, `connect-src 'self' <origin อัปโหลด> <origin รูป>`, `object-src 'none'`, `base-uri 'self'`, `form-action 'self'`, `frame-ancestors 'none'`, `upgrade-insecure-requests` เมื่อ https · และ `nosniff`, `Referrer-Policy strict-origin-when-cross-origin`, `X-Frame-Options DENY`, `Permissions-Policy`, COOP `same-origin`, HSTS 1 ปีเมื่อ https และไม่ใช่ dev · `poweredByHeader: false` · API ใส่ `nosniff` ทุก response (`onRequest`) ส่วน `no-store` มีอยู่แล้วใน route ส่วนตัว
+- **ผล:** origin ของ storage ต้องส่งเป็น build arg ของ image web (`APP_URL`, `STORAGE_PUBLIC_URL`, `STORAGE_PUBLIC_ENDPOINT`/`STORAGE_ENDPOINT`) เปลี่ยน storage = build ใหม่ · `'unsafe-inline'` ใน script-src จำเป็นเพราะ Next inline script ของ RSC เมื่อไม่มี nonce
+
+## ADR-057 · 2026-12-11 · Sitemap, robots และ canonical/hreflang
+- **บริบท:** Master Prompt ต้องการ SEO · ไทยอยู่ที่ root อังกฤษที่ `/en`
+- **ตัดสินใจ:** `GET /api/catalog/sitemap` (สินค้าที่ขายอยู่ของร้านที่เปิด ≤ 45,000 + หมวดหลักหรือหมวดที่มีสินค้า, `updatedAt` ISO UTC, cache 1 ชม.) → `app/sitemap.ts` (`connection()` + `revalidate: 3600`) ทุก URL มี alternates th/en · `app/robots.ts` ห้าม `/account`, `/cart`, `/checkout`, `/pay`, `/seller`, `/admin`, `/sell`, `/search`, `/api/` ทั้งสองภาษา · `alternatesFor()` ใน `lib/seo.ts` ให้ canonical + hreflang (th, en, x-default) กับหน้าแรก, PDP, หมวด, help · `metadataBase` = `APP_URL`
+- **ผล:** เกิน 45,000 สินค้าต้องแยกเป็นหลาย sitemap (`generateSitemaps`)
+
+## ADR-058 · 2026-12-11 · Migration ตอน deploy และ compose สำหรับ production
+- **บริบท:** image ไม่มี drizzle-kit · Coolify รันจาก Docker Compose
+- **ตัดสินใจ:** `apps/api/src/ops/` (migrate, user-role, seed-geo) build ลง `dist/ops/*.js` ใน image api พร้อม `drizzle/` · `migrate` ใช้ migrator ของ drizzle-orm + advisory lock 727001 กันรันซ้อน · `docker-compose.prod.yml`: postgres, redis (`appendonly`, `noeviction`), `migrate` (one-shot, `restart: "no"`), api (รอ migrate จบสำเร็จ), worker, web (ทางเข้าเดียว) · ทุกตัวมี healthcheck (api `/api/health/live`) · env ที่จำเป็นใช้ `:?` ให้ compose ไม่ยอมขึ้นถ้าขาด · api ปิดตัวเรียบร้อยเมื่อ SIGTERM · `docker-compose.prod.local.yml` build image เองและใช้ RustFS/Mailpit แทน R2/SMTP สำหรับลองในเครื่อง
+- **ผล:** migration เดินหน้าอย่างเดียว rollback ด้วย `IMAGE_TAG` เก่าทำได้เมื่อไม่ข้าม migration
+
+## ADR-059 · 2026-12-11 · ตรวจ object storage ด้วย `storage:check`
+- **บริบท:** ยังไม่มีบัญชี R2 · ต้องรู้ว่าตั้ง bucket ถูกก่อน deploy จริง
+- **ตัดสินใจ:** `bun run storage:check` ใช้ env ปัจจุบันตรวจ 5 ข้อ: server เขียน/อ่าน/ลบได้ · CORS preflight ของ presigned PUT จาก `APP_URL` · PUT ผ่าน presigned URL · อ่านกลับจาก `STORAGE_PUBLIC_URL` ได้ไบต์ตรง · ไฟล์นอก `public/` อ่านไม่ได้ · `storage:init` ข้ามการสร้าง bucket ถ้ามีแล้ว และบน R2 (`*.r2.cloudflarestorage.com`) ข้าม bucket policy (R2 เปิดอ่านผ่าน public domain) · ขั้นตอนตั้ง R2/Coolify อยู่ใน `docs/deploy.md`
+- **ผล:** ผ่านกับ RustFS ทั้ง dev และ prod-local · R2 จริงยังไม่ได้ตรวจ
+
+## ADR-060 · 2026-12-11 · CI ครบทุกชั้นก่อน push image
+- **บริบท:** ผู้ใช้เลือก CI รัน unit + integration + E2E
+- **ตัดสินใจ:** `.github/workflows/ci.yml` มี job `check` (typecheck, lint, unit, build), `integration` (`infra:up` ด้วย compose เดิม + `test:integration`), `e2e` (compose `--profile app` + migrate/seed + Playwright, ล้มแล้วอัปโหลด `test-results` และ log) ทั้งสามขนานกัน · `docker` (push GHCR `latest` + `sha-<short>`) รอทั้งสาม และรันเฉพาะ push · `deploy` เรียก webhook ของ Coolify ถ้ามี secret · env ของ CI อยู่ใน `.env.ci` ที่ commit ได้ (ค่าทิ้งเท่านั้น) · build arg ของ web มาจาก repository variables
+- **ผล:** ยังไม่ได้รันบน GitHub จริง (ยังไม่มี remote)

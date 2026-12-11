@@ -44,6 +44,7 @@ import {
 } from "@repo/contracts";
 import { guarded } from "../../lib/errors";
 import { authPlugin } from "../../lib/session";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import * as setup from "./catalog-setup";
 import * as coupons from "./coupons";
 import * as deals from "./deals";
@@ -73,6 +74,7 @@ async function download(
 
 export const adminSetupRoutes = new Elysia({ prefix: "/api/admin" })
   .use(authPlugin)
+  .use(rateLimitPlugin)
   // ---- Catalog set-up, home page, deals and store coupons ----
   .guard({ permission: "catalog:manage" }, (app) =>
     app
@@ -130,6 +132,7 @@ export const adminSetupRoutes = new Elysia({ prefix: "/api/admin" })
         response: { 200: OkResponse, ...errors },
       })
       .post("/uploads/presign", ({ body, status }) => guarded(async () => home.presign(body), status), {
+        rateLimit: RATE_RULES.upload,
         body: AdminPresignBody,
         response: { 200: PresignUploadResponse, ...errors },
       })

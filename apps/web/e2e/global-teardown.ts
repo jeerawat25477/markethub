@@ -10,7 +10,7 @@ import postgres from "postgres";
  * Returns, refunds, reviews and ledger rows cascade with their orders and stores.
  */
 export default async function globalTeardown() {
-  if (!process.env.DATABASE_URL) {
+  if (!process.env.E2E_DATABASE_URL && !process.env.DATABASE_URL) {
     try {
       // Playwright runs from apps/web (bun run e2e)
       process.loadEnvFile(resolve(process.cwd(), "../../.env"));
@@ -18,7 +18,7 @@ export default async function globalTeardown() {
       return; // no local env: nothing to clean
     }
   }
-  const sql = postgres(process.env.DATABASE_URL!, { max: 1, onnotice: () => {} });
+  const sql = postgres((process.env.E2E_DATABASE_URL ?? process.env.DATABASE_URL)!, { max: 1, onnotice: () => {} });
   try {
     const removed = await sql.begin(async (tx) => {
       const users = tx`select id from "user" where email like 'e2e-%@example.test'`;

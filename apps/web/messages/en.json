@@ -22,14 +22,13 @@
     "signIn": "Sign in",
     "hello": "Hello, {name}",
     "account": "Account & lists",
-    "accountMenu": "Account menu",
     "myAccount": "Your account",
     "profile": "Profile",
     "addresses": "Address book",
     "signOut": "Sign out",
     "signedOut": "You're signed out",
     "cart": "Cart",
-    "cartCount": "{count, plural, =0 {Cart is empty} one {Cart, # item} other {Cart, # items}}",
+    "cartItems": "{count, plural, =0 {empty} one {# item} other {# items}}",
     "wishlist": "Wishlist",
     "orders": "Orders",
     "sell": "Sell on MarketHub",
@@ -1666,5 +1665,9 @@
     "prev": "Previous",
     "next": "Next",
     "pageOf": "Page {page} of {count}"
+  },
+  "Common": {
+    "rateLimited": "Too many attempts. Try again in {seconds} seconds.",
+    "skipToContent": "Skip to content"
   }
 }

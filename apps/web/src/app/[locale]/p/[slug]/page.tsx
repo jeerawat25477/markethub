@@ -1,4 +1,6 @@
 import type { Metadata } from "next";
+import { Fragment } from "react";
+import { alternatesFor } from "@/lib/seo";
 import { notFound } from "next/navigation";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
@@ -15,7 +17,7 @@ import { pickName } from "@/lib/catalog";
 import { getProduct } from "@/lib/product-api";
 
 export async function generateMetadata({ params }: PageProps<"/[locale]/p/[slug]">): Promise<Metadata> {
-  const { slug } = await params;
+  const { locale, slug } = await params;
   await connection();
   const product = await getProduct(slug);
   if (!product) return {};
@@ -23,7 +25,7 @@ export async function generateMetadata({ params }: PageProps<"/[locale]/p/[slug]
   return {
     title: product.title,
     description,
-    alternates: { canonical: `/p/${product.slug}` },
+    alternates: alternatesFor(locale, `/p/${product.slug}`),
     openGraph: { title: product.title, description, images: product.images.slice(0, 1).map((i) => i.url) },
   };
 }
@@ -92,12 +94,12 @@ export default async function ProductPage({ params, searchParams }: PageProps<"/
             <BreadcrumbLink render={<Link href="/" />}>{tb("home")}</BreadcrumbLink>
           </BreadcrumbItem>
           {product.breadcrumb.map((c) => (
-            <span key={c.id} className="contents">
+            <Fragment key={c.id}>
               <BreadcrumbSeparator />
               <BreadcrumbItem>
                 <BreadcrumbLink render={<Link href={`/c/${c.slug}`} />}>{pickName(c.name, locale)}</BreadcrumbLink>
               </BreadcrumbItem>
-            </span>
+            </Fragment>
           ))}
         </BreadcrumbList>
       </Breadcrumb>

@@ -18,6 +18,7 @@ import { confirmReceipt } from "./fulfillment";
 import { IdempotencyError, idempotent } from "../../lib/idempotency";
 import { storage } from "../../lib/services";
 import { authPlugin } from "../../lib/session";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import { checkoutGuarded } from "../checkout/routes";
 import { placeOrder } from "./place";
 import * as q from "./queries";
@@ -29,6 +30,7 @@ const urlFor = (key: string) => storage.publicUrl(key);
 /** Orders of the signed-in user. Placing one needs an `Idempotency-Key` header. */
 export const orderRoutes = new Elysia({ prefix: "/api/orders" })
   .use(authPlugin)
+  .use(rateLimitPlugin)
   .guard({ auth: true }, (app) =>
     app
       .post(
@@ -47,6 +49,7 @@ export const orderRoutes = new Elysia({ prefix: "/api/orders" })
             }
           }, status),
         {
+          rateLimit: RATE_RULES.placeOrder,
           body: PlaceOrderBody,
           response: { 200: PlaceOrderResponse, 400: ErrorResponse, 401: ErrorResponse, 404: ErrorResponse, 409: CheckoutErrorResponse, 422: ErrorResponse, 429: ErrorResponse },
         },
@@ -80,7 +83,7 @@ export const orderRoutes = new Elysia({ prefix: "/api/orders" })
             );
             return (await q.getOrder(user.id, params.id, urlFor))!;
           }, status),
-        { params: ReceivedParams, body: CancelBody, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse } },
+        { rateLimit: RATE_RULES.feedback, params: ReceivedParams, body: CancelBody, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse } },
       )
       // The buyer asks to return items of a delivered store part (ADR-043)
       .post(
@@ -90,6 +93,6 @@ export const orderRoutes = new Elysia({ prefix: "/api/orders" })
             await db.transaction((tx) => requestReturn(tx, user.id, params.id, params.sellerOrderId, body));
             return (await q.getOrder(user.id, params.id, urlFor))!;
           }, status),
-        { params: ReceivedParams, body: CreateReturnBody, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse } },
+        { rateLimit: RATE_RULES.feedback, params: ReceivedParams, body: CreateReturnBody, response: { 200: OrderDetailDto, 401: ErrorResponse, 404: ErrorResponse, 409: ErrorResponse, 422: ErrorResponse } },
       ),
   );

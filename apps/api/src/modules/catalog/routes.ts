@@ -1,6 +1,8 @@
 import { Elysia, t } from "elysia";
 import {
   CategoryTree,
+  SITEMAP_MAX_PRODUCTS,
+  SitemapResponse,
   ErrorResponse,
   HomeResponse,
   ProductCardList,
@@ -37,6 +39,15 @@ export const catalogRoutes = new Elysia({ prefix: "/api/catalog" })
   .get("/categories", async () => toCategoryTree(await q.listCategories()), {
     response: { 200: CategoryTree },
   })
+  // What sitemap.xml lists; the web caches it for an hour
+  .get(
+    "/sitemap",
+    async ({ set }) => {
+      set.headers["cache-control"] = "public, max-age=3600";
+      return q.sitemapEntries(SITEMAP_MAX_PRODUCTS);
+    },
+    { response: { 200: SitemapResponse } },
+  )
   .get(
     "/search",
     async ({ query }) => {

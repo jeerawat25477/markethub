@@ -11,6 +11,7 @@ import {
 } from "@repo/contracts";
 import { storage } from "../../lib/services";
 import { authPlugin } from "../../lib/session";
+import { RATE_RULES, rateLimitPlugin } from "../../lib/rate-limit";
 import { listAddresses } from "../account/queries";
 import { CouponRejected } from "../coupons/resolve";
 import * as q from "./queries";
@@ -38,9 +39,11 @@ const errors = { 401: ErrorResponse, 404: ErrorResponse, 409: CheckoutErrorRespo
 /** Checkout of the signed-in user: the whole cart, or one variant (Buy Now). */
 export const checkoutRoutes = new Elysia({ prefix: "/api/checkout" })
   .use(authPlugin)
+  .use(rateLimitPlugin)
   .guard({ auth: true }, (app) =>
     app
       .post("/sessions", ({ user, body, status }) => checkoutGuarded(async () => ({ id: await q.createSession(user.id, body) }), status), {
+        rateLimit: RATE_RULES.checkout,
         body: CreateCheckoutBody,
         response: { 200: CheckoutCreated, ...errors },
       })
@@ -55,6 +58,6 @@ export const checkoutRoutes = new Elysia({ prefix: "/api/checkout" })
             await q.updateSession(user.id, params.id, body);
             return view(user.id, params.id);
           }, status),
-        { params: CheckoutIdParams, body: UpdateCheckoutBody, response: { 200: CheckoutDto, ...errors } },
+        { rateLimit: RATE_RULES.checkout, params: CheckoutIdParams, body: UpdateCheckoutBody, response: { 200: CheckoutDto, ...errors } },
       ),
   );
