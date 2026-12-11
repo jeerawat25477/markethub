@@ -343,14 +343,16 @@ d("admin", () => {
     const boss = await admin();
     const first = (await boss.client.request("GET", "/api/admin/audit-logs?action=product.")).body as AuditList;
     expect(first.items.every((e) => e.action.startsWith("product."))).toBe(true);
-    const all = (await boss.client.request("GET", "/api/admin/audit-logs")).body as AuditList;
-    expect(all.items.length).toBeGreaterThan(0);
-    if (all.nextCursor) {
-      const next = (await boss.client.request("GET", `/api/admin/audit-logs?cursor=${all.nextCursor}`)).body as AuditList;
-      const seen = new Set(all.items.map((e) => e.id));
-      expect(next.items.some((e) => seen.has(e.id))).toBe(false);
-      expect(new Date(next.items[0]!.createdAt) <= new Date(all.items.at(-1)!.createdAt)).toBe(true);
-    }
+    // More than one page, all at the same instant: the cursor must break ties by id and skip nothing
+    const tag = `paging-${rand()}`;
+    await db.execute(sql`insert into audit_logs (actor_type, action, entity, entity_id) select 'system', 'test.paging', ${tag}, g::text from generate_series(1, 60) g`);
+    const all = (await boss.client.request("GET", `/api/admin/audit-logs?entity=${tag}`)).body as AuditList;
+    expect(all.items.length).toBe(50);
+    expect(all.nextCursor).not.toBeNull();
+    const next = (await boss.client.request("GET", `/api/admin/audit-logs?entity=${tag}&cursor=${all.nextCursor}`)).body as AuditList;
+    expect(next.nextCursor).toBeNull();
+    expect(new Set([...all.items, ...next.items].map((e) => e.entityId)).size).toBe(60);
+    expect(((await boss.client.request("GET", "/api/admin/audit-logs")).body as AuditList).nextCursor).not.toBeNull();
     expect((await boss.client.request("GET", "/api/admin/audit-logs?cursor=garbage")).status).toBe(200);
 
     const queues = (await boss.client.request("GET", "/api/admin/queues")).body as QueueOverview;

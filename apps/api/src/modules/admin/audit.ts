@@ -7,11 +7,13 @@ import { iso } from "./common";
 const PAGE = 50;
 type Row = {
   id: string; actorType: "user" | "system"; actorId: string | null; name: string | null; email: string | null;
-  action: string; entity: string; entityId: string; data: Record<string, unknown>; createdAt: Date;
+  action: string; entity: string; entityId: string; data: Record<string, unknown>; createdAt: Date | string;
+  /** created_at as Postgres prints it, microseconds included, for the cursor. */
+  cursorAt: string;
 };
 const SELECT = sql`
   select a.id, a.actor_type as "actorType", a.actor_id as "actorId", u.name, u.email, a.action, a.entity, a.entity_id as "entityId",
-    a.data, a.created_at as "createdAt"
+    a.data, a.created_at as "createdAt", a.created_at::text as "cursorAt"
   from audit_logs a left join "user" u on u.id = a.actor_id`;
 
 const toDto = (r: Row): AuditEntryDto => ({
@@ -25,10 +27,12 @@ const toDto = (r: Row): AuditEntryDto => ({
   createdAt: iso(r.createdAt)!,
 });
 
-export const encodeCursor = (createdAt: Date, id: string) => Buffer.from(`${createdAt.toISOString()}|${id}`).toString("base64url");
+/** Postgres's own text form keeps microseconds, so no row is skipped or repeated between pages. */
+export const encodeCursor = (at: string, id: string) => Buffer.from(`${at}|${id}`).toString("base64url");
+const PG_TIME = /^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}:\d{2}(\.\d{1,6})?([+-]\d{2}(:?\d{2})?|Z)$/;
 export function decodeCursor(cursor: string): { at: string; id: string } | null {
   const [at, id] = Buffer.from(cursor, "base64url").toString().split("|");
-  if (!at || !id || Number.isNaN(Date.parse(at)) || !/^[0-9a-f-]{36}$/i.test(id)) return null;
+  if (!at || !id || !PG_TIME.test(at) || !/^[0-9a-f-]{36}$/i.test(id)) return null;
   return { at, id };
 }
 
@@ -45,7 +49,7 @@ export async function listAudit(query: { entity?: string; entityId?: string; act
   const list = await rows<Row>(sql`${SELECT} ${where} order by a.created_at desc, a.id desc limit ${PAGE + 1}`);
   const page = list.slice(0, PAGE);
   const last = page.at(-1);
-  return { items: page.map(toDto), nextCursor: list.length > PAGE && last ? encodeCursor(last.createdAt, last.id) : null };
+  return { items: page.map(toDto), nextCursor: list.length > PAGE && last ? encodeCursor(last.cursorAt, last.id) : null };
 }
 
 /** Everything recorded about some entities, oldest first (an order page's history). */

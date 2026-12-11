@@ -10,11 +10,21 @@ import {
   SearchResponse,
   SuggestResponse,
 } from "@repo/contracts";
+import { db, settings } from "@repo/db";
 import { normalizeSearch } from "@repo/db/search";
 import { storage } from "../../lib/services";
 import { parseSearchFilters } from "./filters";
 import { toCategoryRef, toCategoryTree, toImage, toProductCard, toProductDetail } from "./mappers";
 import * as q from "./queries";
+
+/** Popular categories (with their children) in the admin's order; all top-level ones while none is picked. */
+function popularTree(all: Parameters<typeof toCategoryTree>[0], popularIds: string[]) {
+  if (popularIds.length === 0) return toCategoryTree(all);
+  return popularIds
+    .map((id) => all.find((c) => c.id === id))
+    .filter((c) => c !== undefined)
+    .map((c) => ({ ...toCategoryRef(c), icon: c.icon, children: all.filter((k) => k.parentId === c.id).map(toCategoryRef) }));
+}
 
 const urlFor = (key: string) => storage.publicUrl(key);
 const cards = (rows: q.CardRowList) => rows.map((r) => toProductCard(r, urlFor));
@@ -96,15 +106,20 @@ export const catalogRoutes = new Elysia({ prefix: "/api/catalog" })
   .get(
     "/home",
     async () => {
-      const [banners, categories, flashDeals, featured, bestSellers, newArrivals] = await Promise.all([
-        q.activeBanners(),
-        q.listCategories(),
-        q.flashDealCards(HOME_SECTION_SIZE),
-        q.featuredCards(HOME_SECTION_SIZE),
-        q.bestSellerCards(HOME_SECTION_SIZE),
-        q.newestCards(HOME_SECTION_SIZE),
+      const sections = (await settings.homeSections(db)).filter((s) => s.enabled).map((s) => s.key);
+      const on = new Set(sections);
+      const none = Promise.resolve([] as never[]);
+      const [banners, categories, popular, flashDeals, featured, bestSellers, newArrivals] = await Promise.all([
+        on.has("banners") ? q.activeBanners() : none,
+        on.has("categories") ? q.listCategories() : none,
+        on.has("categories") ? q.popularCategoryIds() : none,
+        on.has("flash_deals") ? q.flashDealCards(HOME_SECTION_SIZE) : none,
+        on.has("featured") ? q.featuredCards(HOME_SECTION_SIZE) : none,
+        on.has("best_sellers") ? q.bestSellerCards(HOME_SECTION_SIZE) : none,
+        on.has("new_arrivals") ? q.newestCards(HOME_SECTION_SIZE) : none,
       ]);
       return {
+        sections,
         banners: banners.map((b) => ({
           id: b.id,
           image: { url: urlFor(b.storageKey), alt: b.titleTh },
@@ -112,7 +127,7 @@ export const catalogRoutes = new Elysia({ prefix: "/api/catalog" })
           subtitle: { th: b.subtitleTh ?? "", en: b.subtitleEn ?? "" },
           href: b.href,
         })),
-        categories: toCategoryTree(categories),
+        categories: popularTree(categories, popular.map((p) => p.id)),
         flashDeals: cards(flashDeals),
         featured: cards(featured),
         bestSellers: cards(bestSellers),

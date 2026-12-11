@@ -68,6 +68,8 @@ export const SellerCouponDto = T.Object({
   /** active: usable now · scheduled: starts later · expired · disabled: switched off · used_up */
   state: T.Union([T.Literal("active"), T.Literal("scheduled"), T.Literal("expired"), T.Literal("disabled"), T.Literal("used_up")]),
   createdAt: T.String(),
+  /** Set when an admin switched the coupon off (it stays off). */
+  disabledReason: T.Union([T.String(), T.Null()]),
 });
 export type SellerCouponDto = Static<typeof SellerCouponDto>;
 

@@ -1,5 +1,6 @@
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
+import type { ReactNode } from "react";
 import type { HomeResponse } from "@repo/contracts";
 import { ProductRail } from "@/components/catalog/product-rail";
 import { HeroCarousel } from "@/components/home/hero-carousel";
@@ -17,12 +18,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
     apiGet<HomeResponse>("/api/catalog/home", { revalidate: 60 }),
   ]);
 
-  return (
-    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-4">
-      <h1 className="sr-only">MarketHub</h1>
-      <HeroCarousel banners={home.banners} />
-
-      <section aria-labelledby="cat-title" className="rounded-lg bg-surface p-4 shadow-card">
+  const sections: Record<HomeResponse["sections"][number], ReactNode> = {
+    banners: home.banners.length ? <HeroCarousel key="banners" banners={home.banners} /> : null,
+    categories: home.categories.length ? (
+      <section key="categories" aria-labelledby="cat-title" className="rounded-lg bg-surface p-4 shadow-card">
         <h2 id="cat-title" className="mb-3 text-lg font-bold">
           {t("categories")}
         </h2>
@@ -42,11 +41,12 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
           ))}
         </ul>
       </section>
-
-      <ProductRail id="deals" title={t("flashDeals")} note={t("flashDealsNote")} products={home.flashDeals} />
-      <RecentlyViewed />
-      <ProductRail id="featured" title={t("featured")} note={t("featuredNote")} products={home.featured} />
+    ) : null,
+    flash_deals: <ProductRail key="deals" id="deals" title={t("flashDeals")} note={t("flashDealsNote")} products={home.flashDeals} />,
+    featured: <ProductRail key="featured" id="featured" title={t("featured")} note={t("featuredNote")} products={home.featured} />,
+    best_sellers: (
       <ProductRail
+        key="best"
         id="best"
         title={t("bestSellers")}
         note={t("bestSellersNote")}
@@ -54,7 +54,10 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         href="/search?sort=best_selling"
         hrefLabel={t("seeAll")}
       />
+    ),
+    new_arrivals: (
       <ProductRail
+        key="new"
         id="new"
         title={t("newArrivals")}
         note={t("newArrivalsNote")}
@@ -62,6 +65,17 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
         href="/search?sort=newest"
         hrefLabel={t("seeAll")}
       />
+    ),
+  };
+  // Sections in the order an admin set (Phase 7B); recently viewed (this browser's own) follows the first product rail
+  const order = home.sections;
+  const firstRail = order.findIndex((k) => k !== "banners" && k !== "categories");
+
+  return (
+    <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-4">
+      <h1 className="sr-only">MarketHub</h1>
+      {order.map((key, i) => [sections[key], i === firstRail ? <RecentlyViewed key="recent" /> : null])}
+      {firstRail === -1 ? <RecentlyViewed /> : null}
     </div>
   );
 }

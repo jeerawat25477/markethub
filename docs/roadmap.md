@@ -17,7 +17,7 @@
 | 5B | Seller Center: ออเดอร์ของร้าน + tracking, แจ้งเตือน, คูปอง (`phases/phase-5b.md`) | ✅ เสร็จ |
 | 6 | หลังการขาย + Ledger (`phases/phase-6.md`) | ✅ เสร็จ |
 | 7A | Admin ดูแลธุรกรรม: dashboard, ตรวจสินค้า, ร้าน/ผู้ใช้, ออเดอร์/เงิน, payout, รีวิว, audit, คิวงาน (`phases/phase-7a.md`) | ✅ เสร็จ |
-| 7B | Admin ตั้งค่าร้านค้า: หมวด/แบรนด์, banner, flash deal + คูปองร้าน, ค่าส่ง/ภาษี/ค่าธรรมเนียม, export CSV | ⬜ |
+| 7B | Admin ตั้งค่าร้านค้า: หมวด/แบรนด์/attribute, หน้าแรก/banner, flash deal + คูปองร้าน, ค่าส่ง/ภาษี/ค่าธรรมเนียม, export CSV (`phases/phase-7b.md`) | ✅ เสร็จ |
 | 8 | Hardening + Deploy | ⬜ |
 
 สัญลักษณ์: ⬜ ยังไม่เริ่ม · 🟡 กำลังทำ · ✅ เสร็จและมีหลักฐานใน progress.md

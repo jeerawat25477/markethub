@@ -81,6 +81,8 @@ Sellers manage their store, products, variants, prices and stock at `/seller`. P
 
 **Admin** (`/admin`, role `admin`): a dashboard (net sales, paid orders, new customers, platform fees, a daily chart and a to-do list), product review, stores (suspend/reinstate; a suspended store's products leave the store front but its paid orders must still ship), users (change role, ban, which signs them out everywhere), read-only orders, payments, refunds and stock, returns a store left waiting (an admin may act after 3 days without an answer, or 7 days after the parcel was sent back), reviews (hide/show), the audit log, and job queues (counts, schedules, failed jobs with retry). **Payouts** are recorded, not sent: after paying a store outside the system, the admin records the amount and the transfer reference on the store's page (at most its available balance).
 
+**Store settings (admin):** categories (two levels, popular ones for the home page), brands and attributes (delete only while unused) · the home page (switch sections on/off and reorder them, banners with an uploaded picture and a time window, featured products; shoppers see changes within a minute) · flash deals (a lower price for one SKU over a time window of up to 31 days, never overlapping) · store coupons (disable one with a reason; the store sees it and can't turn it back on) · the platform fee (new orders only) and the default shipping methods; VAT 7% is shown, not edited · CSV reports (orders, payments, refunds, store balances, stock movements, audit log) for up to 366 days.
+
 Send a test email through the whole chain (API → outbox → BullMQ → worker → Mailpit):
 
 ```bash

@@ -81,7 +81,7 @@ test("coupon in the cart → pay → seller packs and ships → shopper confirms
   await expect(shop.getByTestId("summary-coupon")).toContainText("100");
 
   // Checkout keeps the coupon; the mock gateway charges the total the page shows
-  await shop.getByTestId("checkout").click();
+  await shop.getByTestId("checkout").first().click(); // a streamed copy may linger hidden (techContext)
   await expect(shop).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
   await expect(shop.getByTestId("checkout-coupon")).toHaveAttribute("data-amount", "10000");
   const total = Number(await shop.getByTestId("checkout-total").getAttribute("data-amount"));

@@ -80,6 +80,13 @@ browser ──► web (Next 16, :3000) ──rewrite /api/*──► api (Elysia
 - **ทำแทนร้าน:** เรียกฟังก์ชันเดิมของร้าน (`returns/actions.ts`) ด้วย store id ของรายการและ actor = admin แทนการเขียน logic ซ้ำ (ADR-048)
 - **เว็บ:** หน้า `/admin/*` เป็น server component ใช้ `sellerGet` (403 → `<NoAccess kind="admin" />`) · filter อยู่ใน URL (`FilterTabs`, `SearchForm`, `Pager` ใน `components/admin/ui.tsx`) · ปุ่มที่เขียนข้อมูลใช้ `AdminAction` (dialog ยืนยัน + เหตุผล) แล้ว `router.refresh()`
 
+## Admin ตั้งค่าร้านค้า (Phase 7B)
+- **โมดูล:** `admin/{catalog-setup,home,deals,coupons,settings,reports}.ts` ลงทะเบียนใน `admin/setup-routes.ts` (`adminSetupRoutes`, ต่อจาก `adminRoutes` ใน `app.ts`) · หมวด/แบรนด์/attribute/หน้าแรก/แบนเนอร์/ดีล/คูปอง = `catalog:manage` · ค่าธรรมเนียม/ค่าส่ง/รายงานการเงิน = `finance:manage` · รายงานออเดอร์/สต็อก/audit = `orders:read:any`
+- **ค่าที่ admin แก้ได้อ่านจาก DB ผ่าน `@repo/db` `settings`:** `commissionBps(tx, env)` ใน tx ของการสั่งซื้อ (env เป็นค่าเริ่มต้นเมื่อไม่มีแถว) · `homeSections(ex)` · ค่าคงที่ที่แสดงอย่างเดียว (VAT) อยู่ใน contracts
+- **กันซ้อนโดยไม่มี constraint:** lock แถวแม่ (`product_variants` ของดีล, แถว shipping กลางทั้งหมด, `platform_settings`) ก่อนตรวจแล้วเขียน
+- **รายงาน CSV:** `exportCsv(kind, range)` → `toCsv` (BOM + กันสูตร) · วันเป็นวันไทยรวมปลาย · ≤ 50,000 แถว · ทุกครั้ง audit `report.export` · route ใช้ `download()` ตั้ง header ไฟล์
+- **เว็บ:** ฟอร์ม admin ใช้ `AdminForm` (dialog, field แบบ text/number/baht/datetime/date/checkbox/select/image) · เรียงลำดับด้วยปุ่มขึ้น/ลง (`HomeSections`) · หน้าแรก render section ตามลำดับจาก API
+
 ## State machines (ไฟล์เดียว + unit test)
 - Order: `pending_payment → paid → processing → completed` · `pending_payment|paid|processing → cancelled`
 - Payment: `pending → succeeded | failed` · `succeeded → partially_refunded → refunded` · `succeeded → refunded`

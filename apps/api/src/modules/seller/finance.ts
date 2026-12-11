@@ -5,6 +5,7 @@
  */
 import { sql } from "drizzle-orm";
 import { type FinanceSummary, type LedgerEntryList, toCsv } from "@repo/contracts";
+import { db, settings } from "@repo/db";
 import { env } from "../../env";
 import { rows } from "../cart/queries";
 
@@ -40,7 +41,7 @@ export async function summary(storeId: string, month?: string): Promise<FinanceS
     refunds: money(s!.refunds),
     commissionBack: money(s!.back),
     net: money(s!.sales - s!.commission - s!.refunds + s!.back),
-    commissionRate: env.COMMISSION_RATE_BPS / 100,
+    commissionRate: (await settings.commissionBps(db, env.COMMISSION_RATE_BPS)) / 100,
   };
 }
 

@@ -29,6 +29,17 @@ export default async function AdminProductPage({ params }: PageProps<"/[locale]/
       <PageTitle
         action={
           <div className="flex flex-wrap gap-2">
+            {p.status === "active" || p.isFeatured ? (
+              <AdminAction
+                path={`/api/admin/products/${p.id}/featured`}
+                method="PUT"
+                body={{ featured: !p.isFeatured }}
+                label={t(p.isFeatured ? "home.unfeature" : "home.feature")}
+                done={t("saved")}
+                variant="secondary"
+                testId="product-feature"
+              />
+            ) : null}
             {p.status === "pending_review" ? (
               <AdminAction path={`/api/admin/products/${p.id}/approve`} label={t("products.approve")} done={t("products.approved")} variant="primary" testId="product-approve" />
             ) : null}

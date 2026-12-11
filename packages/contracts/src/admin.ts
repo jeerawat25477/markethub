@@ -60,6 +60,7 @@ export const AdminProductDetail = T.Composite([
     ),
     reviewedAt: Nullable(T.String()),
     reviewedBy: Nullable(T.String()),
+    isFeatured: T.Boolean(),
   }),
 ]);
 export type AdminProductDetail = Static<typeof AdminProductDetail>;

@@ -72,14 +72,21 @@ export function CouponManager({ coupons }: { coupons: SellerCouponDto[] }) {
                     {c.usageLimit === null ? t("usedUnlimited", { used: c.usedCount }) : t("used", { used: c.usedCount, limit: c.usageLimit })} ·{" "}
                     {t("perUser", { count: c.perUserLimit })}
                   </p>
+                  {c.disabledReason ? (
+                    <p className="text-destructive" data-testid="coupon-admin-reason">
+                      {t("disabledByAdmin", { reason: c.disabledReason })}
+                    </p>
+                  ) : null}
                 </div>
                 <div className="flex gap-2">
                   <button type="button" className={smallButton} disabled={!hydrated} onClick={() => setEditing(c)}>
                     {t("edit")}
                   </button>
-                  <button type="button" className={smallButton} disabled={!hydrated} onClick={() => toggle(c)}>
-                    {c.isActive ? t("disable") : t("enable")}
-                  </button>
+                  {c.disabledReason ? null : (
+                    <button type="button" className={smallButton} disabled={!hydrated} onClick={() => toggle(c)}>
+                      {c.isActive ? t("disable") : t("enable")}
+                    </button>
+                  )}
                 </div>
               </li>
             ))}

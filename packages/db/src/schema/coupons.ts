@@ -39,6 +39,10 @@ export const coupons = pgTable(
     /** Uses held by unpaid orders count too; a cancelled order gives its use back. */
     usedCount: integer("used_count").notNull().default(0),
     isActive: boolean("is_active").notNull().default(true),
+    /** Set when an admin switches the coupon off (Phase 7B); the store cannot switch it back on. */
+    disabledReason: text("disabled_reason"),
+    disabledAt: timestamp("disabled_at", { withTimezone: true }),
+    disabledBy: text("disabled_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [
@@ -53,6 +57,10 @@ export const coupons = pgTable(
     ),
     check("coupons_amounts_chk", sql`${t.minSpendAmount} >= 0 and coalesce(${t.maxDiscountAmount}, 1) > 0`),
     check("coupons_dates_chk", sql`${t.endsAt} > ${t.startsAt}`),
+    check(
+      "coupons_disabled_chk",
+      sql`(${t.disabledReason} is null) = (${t.disabledAt} is null) and (${t.disabledReason} is null or not ${t.isActive})`,
+    ),
     check(
       "coupons_usage_chk",
       sql`${t.perUserLimit} >= 1 and ${t.usedCount} >= 0 and (${t.usageLimit} is null or (${t.usageLimit} >= 1 and ${t.usedCount} <= ${t.usageLimit}))`,

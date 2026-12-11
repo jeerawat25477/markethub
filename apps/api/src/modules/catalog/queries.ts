@@ -274,8 +274,12 @@ export const activeBanners = () =>
     select b.id, m.storage_key as "storageKey", b.title_th as "titleTh", b.title_en as "titleEn",
            b.subtitle_th as "subtitleTh", b.subtitle_en as "subtitleEn", b.href
     from banners b join media_assets m on m.id = b.media_asset_id
-    where b.starts_at <= now() and (b.ends_at is null or b.ends_at > now())
-    order by b.sort_order`);
+    where b.is_active and b.starts_at <= now() and (b.ends_at is null or b.ends_at > now())
+    order by b.sort_order, b.created_at`);
+
+/** Categories an admin marked popular, by popular_position (Phase 7B). */
+export const popularCategoryIds = () =>
+  rows<{ id: string }>(sql`select id from categories where is_popular order by popular_position, sort_order, name_en`);
 
 export async function categoryWithParent(slug: string) {
   const [row] = await rows<CategoryRow & { pSlug: string | null; pId: string | null; pNameTh: string | null; pNameEn: string | null }>(sql`

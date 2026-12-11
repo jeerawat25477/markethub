@@ -274,3 +274,28 @@
 - **บริบท:** ต้องเห็นงาน BullMQ ที่ล้มเหลวและสั่งทำซ้ำได้โดยไม่ต้องเข้า Redis
 - **ตัดสินใจ:** `GET /api/admin/queues` นับงานทุกคิวใน `QUEUES` + scheduler (`getJobSchedulers`) + outbox ที่ค้าง/ล้มเหลว · `GET /:name/failed` 50 งานล่าสุด (data ตัดที่ 300 ตัวอักษร) · `POST /:name/jobs/:id/retry` (409 `not_failed`) และ `POST /:name/retry-failed` (`queue.retryJobs`) → audit `queue.retry`/`queue.retry_all` · ชื่อคิวที่ไม่รู้จัก 404 · สิทธิ์ `queues:manage` · Queue object สร้างครั้งเดียวต่อชื่อและใช้ซ้ำ
 - **ผล:** ไม่มีการลบงานหรือดูงานที่สำเร็จรายตัว · งานอีเมลที่ retry อาจส่งซ้ำถ้าเคยส่งได้บางส่วน (เตือนใน dialog)
+
+## ADR-050 · 2026-12-11 · ค่าธรรมเนียมแพลตฟอร์มใน DB แทน env
+- **บริบท:** ผู้ใช้เลือก (2026-12-11) ให้ admin แก้ % ค่าธรรมเนียมและค่าส่งกลางได้ ส่วน VAT 7% แสดงอย่างเดียว
+- **ตัดสินใจ:** ตาราง `platform_settings` แถวเดียว (check `id = 1`, `commission_bps` 0–5000, `updated_by`) · `settings.commissionBps(ex, env.COMMISSION_RATE_BPS)` ใน `@repo/db` อ่านใน tx ของการสั่งซื้อ (ไม่มีแถว = ใช้ env เป็นค่าเริ่มต้น) · `orders/place.ts` และ `seller/finance.ts` ใช้ค่านี้ · `PUT /api/admin/settings` lock แถวแล้ว upsert + audit `settings.commission {from, to}` · ค่าส่งกลาง = แถว `shipping_methods` ที่ `store_id is null` แก้ผ่าน `PATCH /api/admin/shipping-methods/:id` ต้องเปิดไว้อย่างน้อย 1 วิธี (lock ทุกแถวกลาง, 409 `last_method`) · VAT = ค่าคงที่ `VAT_RATE_BPS` ใน contracts · สิทธิ์ `finance:manage`
+- **ผล:** อัตราใหม่ใช้กับออเดอร์ใหม่เท่านั้น เพราะ seller order เก็บ `commission_bps` ไว้แล้ว (ADR-040) · ร้านที่ตั้งราคาวิธีเดียวกันเองไม่ได้รับผล (หน้าแสดงจำนวนร้านที่ตั้งเอง)
+
+## ADR-051 · 2026-12-11 · Section หน้าแรก หมวดยอดนิยม แบนเนอร์ และสินค้าแนะนำ
+- **บริบท:** Master Prompt §5.1/§7 ให้ admin จัดการ Hero Banner, Homepage Sections และสินค้าแนะนำ · ผู้ใช้เลือกเปิด/ปิด + เรียงลำดับ section เดิม (ไม่สร้าง section ใหม่)
+- **ตัดสินใจ:** `home_sections` (key 6 ค่า, `is_enabled`, `position`) บันทึกทั้งชุดใน tx (ต้องมีครบทุก key ครั้งเดียว ไม่งั้น 422 `bad_sections`) · ไม่มีแถว = ลำดับเดิมเปิดทั้งหมด (`settings.homeSections`) · `/api/catalog/home` คืน `sections` ตามลำดับ และไม่ query section ที่ปิด · หมวด: `is_popular` + `popular_position` (ไม่มีหมวดที่เลือก = หมวดหลักทั้งหมด) · แบนเนอร์: `is_active` + ช่วงเวลา, อัปโหลดรูปผ่าน `POST /api/admin/uploads/presign` (prefix `public/banners/`, ตรวจชนิด/ขนาดจริงตอนบันทึก, worker ทำ thumbnail) · สินค้าแนะนำ `PUT /api/admin/products/:id/featured` (เฉพาะ active) · สิทธิ์ `catalog:manage`
+- **ผล:** หน้าแรก cache 60 วิ ลูกค้าเห็นการเปลี่ยนภายใน 1 นาที (UI บอกไว้)
+
+## ADR-052 · 2026-12-11 · Flash deal โดย admin
+- **บริบท:** ผู้ใช้เลือก flash deal = ราคา + ช่วงเวลา ไม่จำกัดจำนวนชิ้น · catalog/ตะกร้า/checkout ใช้ดีลที่กำลังจัดอยู่แล้ว (ราคาต่ำสุดในช่วงเวลา)
+- **ตัดสินใจ:** สร้างด้วย SKU · ใน tx: lock แถว `product_variants` → ต้องขายอยู่ (409 `not_on_sale`) → ราคาดีล < ราคาปกติ (422 `not_a_discount`) → ไม่มีดีลอื่นช่วงเวลาซ้อน (half-open, 409 `overlap`) · จบ > เริ่ม, จบในอนาคต, ไม่เกิน 31 วัน · แก้/ลบได้เฉพาะก่อนเริ่ม (409 `already_started`) ดีลที่จัดอยู่ "จบทันที" ได้ (`ends_at = now()`) · `created_by` · แจ้งร้าน `flash_deal.scheduled` · audit ทุก action
+- **ผล:** ไม่ใช้ exclusion constraint (lock variant ทำให้สร้างพร้อมกันไม่ซ้อน) · ราคาคืนทันทีหลังจบเพราะ PDP/ตะกร้าไม่ cache ส่วนหน้าแรก/ค้นหาตามรอบ cache
+
+## ADR-053 · 2026-12-11 · Admin ปิดคูปองของร้าน
+- **บริบท:** ADR-039 ให้ร้านออกคูปองเอง · admin ต้องหยุดคูปองที่ผิดนโยบายได้ (ไม่มีคูปองที่แพลตฟอร์มออกเงิน)
+- **ตัดสินใจ:** `coupons.disabled_reason/at/by` · check `coupons_disabled_chk` (เหตุผลกับเวลามีคู่กัน และถูกปิดแล้วต้อง `is_active = false`) · `POST /api/admin/coupons/:id/disable {reason}` → `is_active = false` + audit + แจ้งร้าน `coupon.disabled` · ร้านเปิดคืนไม่ได้ (409 `disabled_by_admin`) แต่แก้ฟิลด์อื่นได้ และเห็นเหตุผลในหน้าคูปอง · การใช้คูปองตรวจ `is_active` อยู่แล้ว (ตะกร้า 422 `inactive`, checkout เป็น blocker)
+- **ผล:** ยังไม่มีปุ่ม admin เปิดคืน (ร้านสร้างโค้ดใหม่แทน)
+
+## ADR-054 · 2026-12-11 · Export CSV
+- **บริบท:** ผู้ใช้เลือกรายงาน ออเดอร์, การเงิน (การชำระ/คืนเงิน + ยอดต่อร้าน), สต็อก และ audit log
+- **ตัดสินใจ:** `GET /api/admin/reports/:kind` (orders, inventory-movements, audit · `orders:read:any`) และ `/reports/finance/:kind` (payments, refunds, store-balances · `finance:manage`) · `from`/`to` เป็นวันตามเวลาไทยรวมปลาย ≤ 366 วัน (422 `range_too_long`/`bad_range`/`bad_date`) · `toCsv` เดิม (BOM, กันสูตร spreadsheet) · เงินเป็นบาท 2 ตำแหน่ง · สร้างใน request จำกัด 50,000 แถว (422 `too_many_rows`) · audit `report.export {from, to, rows}` · ชื่อไฟล์ `markethub-<kind>-<from>_<to>.csv`
+- **ผล:** ไม่มีรายงานตั้งเวลา/ส่งอีเมล · ถ้าต้องการช่วงที่มากกว่านี้ต้องย้ายไปทำในคิว

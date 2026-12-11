@@ -816,3 +816,29 @@ erDiagram
     timestamptz created_at
   }
 ```
+
+## Admin ตั้งค่าร้านค้า (Phase 7B)
+
+- `platform_settings` แถวเดียว (check `id = 1`, `commission_bps` 0–5000) ไม่มีแถว = ใช้ `COMMISSION_RATE_BPS` จาก env (ADR-050)
+- `home_sections` (`key` 6 ค่า PK, `is_enabled`, `position`) ไม่มีแถว = ลำดับเดิมเปิดทั้งหมด (ADR-051)
+- `categories` เพิ่ม `is_popular`, `popular_position` · `banners` เพิ่ม `is_active` · `flash_deals` เพิ่ม `created_by` (FK user, set null) (ADR-051/052)
+- `coupons` เพิ่ม `disabled_reason`, `disabled_at`, `disabled_by` · check `coupons_disabled_chk` (ADR-053)
+- `notifications.type` เพิ่ม `coupon.disabled`, `flash_deal.scheduled`
+
+```mermaid
+erDiagram
+  user ||--o{ platform_settings : "updated_by"
+  user ||--o{ flash_deals : "created_by"
+  user ||--o{ coupons : "disabled_by"
+  platform_settings {
+    integer id PK "= 1"
+    integer commission_bps "0-5000"
+    text updated_by FK "nullable"
+    timestamptz updated_at
+  }
+  home_sections {
+    text key PK "banners|categories|flash_deals|featured|best_sellers|new_arrivals"
+    boolean is_enabled
+    integer position
+  }
+```

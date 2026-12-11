@@ -59,9 +59,9 @@ export async function list(query: { status?: AdminProductTab; q?: string; page?:
 }
 
 export async function detail(id: string): Promise<AdminProductDetail> {
-  const [r] = await rows<Row & { description: string; catTh: string; catEn: string; brand: string | null; reviewedAt: Date | null; reviewedBy: string | null }>(sql`
+  const [r] = await rows<Row & { description: string; catTh: string; catEn: string; brand: string | null; reviewedAt: Date | null; reviewedBy: string | null; isFeatured: boolean }>(sql`
     ${SELECT}, p.description, c.name_th as "catTh", c.name_en as "catEn", b.name as brand,
-      p.reviewed_at as "reviewedAt", u.name as "reviewedBy"
+      p.reviewed_at as "reviewedAt", u.name as "reviewedBy", p.is_featured as "isFeatured"
     from products p join stores s on s.id = p.store_id join categories c on c.id = p.category_id
       left join brands b on b.id = p.brand_id left join "user" u on u.id = p.reviewed_by
     where p.id = ${id} and p.deleted_at is null and p.status in ('pending_review', 'active', 'rejected')`);
@@ -81,6 +81,7 @@ export async function detail(id: string): Promise<AdminProductDetail> {
     variants: variants.map((v) => ({ ...v, price: money(v.price), compareAt: v.compareAt === null ? null : money(v.compareAt) })),
     reviewedAt: iso(r.reviewedAt),
     reviewedBy: r.reviewedBy,
+    isFeatured: r.isFeatured,
   };
 }
 

@@ -90,7 +90,7 @@
 - **สคริปต์แก้ไฟล์ด้วย `node -e`/heredoc ที่มี `${…}`:** node ตีความเป็น template ของสคริปต์เอง (ReferenceError) ให้เขียนสคริปต์เป็นไฟล์แล้วแทน `${` ด้วยตัวแปร หรือใช้ Edit tool
 - **ข้อมูลที่ผู้ใช้เพิ่งเขียนบนหน้าที่ cache:** `apiGet(…, { revalidate })` ใช้ data cache ตาม URL ร่วมกันทุกคน (PDP เคย cache รีวิวว่าง 60 วิ) ข้อมูลที่ต้องเห็นทันทีหลังเขียน ให้เรียกแบบไม่ใส่ `revalidate`
 - **E2E ที่สร้างสินค้ารันขนานกับ catalog spec:** สินค้าของ spec อื่นที่อยู่หมวดเสื้อผ้าและราคา ≤ ฿500 ทำให้จำนวนผลค้น "เสื้อ" ใน `catalog.spec.ts` เพี้ยน ให้ตั้งราคาสูงกว่านั้น
-- **Suspense ระหว่าง stream:** element ใน Suspense อาจมี 2 ชุดชั่วขณะ (ชุดซ่อนก่อนสลับ) locator แบบ strict จะชน ใช้ `.first()`
+- **Suspense ระหว่าง stream:** element ใน Suspense อาจมี 2 ชุดชั่วขณะ (ชุดซ่อนก่อนสลับ) locator แบบ strict จะชน ใช้ `.first()` (ปุ่ม `checkout` ในตะกร้าเจอเป็นครั้งคราวเมื่อชุด E2E รันขนานบน Docker ทั้งบนโค้ด 7A และ 7B จึงเป็นของเดิม ไม่ใช่ bug ของหน้าตะกร้า)
 - **E2E ที่กดปุ่มแล้ว `goto` ทันที:** request อาจยังไม่ส่ง ให้รอผลบนหน้า (ปุ่มหาย/สถานะเปลี่ยน) ก่อนเปลี่ยนหน้า
 - **`fetch` ที่ใส่ `revalidate` เก็บแค่ response 200:** ถ้า endpoint เคยตอบ 200 แล้วกลายเป็น 404 (สินค้าถูกระงับ/เก็บ) Next จะเสิร์ฟของเก่าใน cache ไปเรื่อย ๆ (จน restart) เพราะ 404 ไม่ถูกเก็บทับ ข้อมูลที่ "หายได้" ห้ามใช้ `revalidate` (`getProduct` ใน `lib/product-api.ts` จึงไม่ cache)
 - **รูปสินค้าที่ insert เองในเทสต์:** `media_assets.key` ต้องขึ้นต้นด้วย `public/` ไม่งั้น `storage.publicUrl` throw แล้ว endpoint ที่แสดงรูป (ตะกร้า, checkout) ตอบ 500
@@ -99,6 +99,10 @@
 - **สินค้าใหม่ไม่ขึ้นร้านเองแล้ว (ADR-045):** เทสต์ที่ต้องการสินค้าที่ขายอยู่ต้องให้ admin อนุมัติ (E2E: `submitAndApprove()` ใน `e2e/helpers.ts`)
 - **`bun run test:integration -- -t "ชื่อมีช่องว่าง"` บน Windows:** cmd ตัด path ผิด ให้รันทั้งชุด หรือใช้ชื่อที่ไม่มีช่องว่าง
 - **คีย์ข้อความ next-intl ไม่ถูกตรวจด้วย type:** คีย์ที่หายจะเห็นตอน render เท่านั้น ตรวจว่า th/en มีคีย์ตรงกัน และคีย์ที่หน้าใหม่ใช้มีอยู่จริง ก่อนจบงาน
+- **Elysia ตรวจ body ก่อน guard สิทธิ์:** เทสต์ 403 ต้องส่ง body ที่ถูก ไม่งั้นได้ 422
+- **`db.execute` (SQL ดิบ) คืน timestamp เป็น string:** ห้ามเรียก `.toISOString()` ตรง ๆ ใช้ `iso()` ใน `admin/common.ts` หรือ select `::text` (cursor ของ audit log เคยพังเพราะนี้)
+- **E2E ที่บันทึกแล้วรอ `router.refresh()` บน dev:** หน้า admin render ใหม่ 7–12 วิ ใน dev ให้ assertion หลังบันทึกมีงบ 30 วิ (`SAVED` ใน `admin-settings.spec.ts`) · Docker เร็วกว่ามาก
+- **E2E ที่แก้ค่ากลาง (หน้าแรก ค่าธรรมเนียม ดีล):** รันเฉพาะ desktop และคืนค่าใน `finally` · ห้ามแตะค่าส่งกลางใน E2E เพราะ `checkout.spec` นับค่าส่งอยู่
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ

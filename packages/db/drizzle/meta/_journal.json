@@ -99,6 +99,13 @@
       "when": 1796976339334,
       "tag": "0013_material_mole_man",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796982785862,
+      "tag": "0014_exotic_swordsman",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,17 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-11 · Phase 7B · Admin ตั้งค่าร้านค้า (หมวด/แบรนด์/attribute, หน้าแรก/แบนเนอร์, flash deal, คูปองร้าน, ค่าธรรมเนียม/ค่าส่ง, CSV) ✅
+- ✅ `bun run db:generate` ได้ migration 0014 แล้ว `bun run db:migrate` บน dev DB
+- ✅ `bun run typecheck` ผ่านทุก workspace · `bun run --filter web lint` ผ่าน · คีย์ th/en ตรงกัน · `bun run test` 120 pass (เพิ่ม `admin/rules.test.ts`: ช่วงดีล/ซ้อน, ช่วงวันรายงาน, CSV)
+- ✅ `bun run test:integration` 94 pass 0 fail ใน 10 ไฟล์ รวม `admin-settings.integration.test.ts` 11 เคส: 401/403 ทุก route ใหม่ · หมวด/แบรนด์ที่มีสินค้าลบไม่ได้, slug ซ้ำ 409, parent วน/ลึกเกิน 422 · ปิด section แล้วหายจาก `/api/catalog/home` ลำดับตรง · แบนเนอร์ปิด/หมดเวลาไม่แสดง, อัปโหลดของคนอื่น 403 · ดีลราคาไม่ต่ำกว่า 422, ซ้อน 409, เริ่มแล้วราคาลดในตะกร้า, จบแล้วราคากลับ · ปิดคูปองแล้วตะกร้าใช้ไม่ได้ ร้านเปิดคืน 409 · เปลี่ยนค่าธรรมเนียมแล้วออเดอร์ใหม่ใช้อัตราใหม่ ของเก่าไม่เปลี่ยน · ค่าส่งกลางใหม่มีผลกับ quote, ปิดวิธีสุดท้าย 409 · CSV หัวคอลัมน์ + ยอดตรง DB + BOM · audit ครบ
+- ✅ พบและแก้ bug ของ 7A: cursor ของ audit log พังเมื่อมีเกิน 50 แถว (timestamp จาก SQL ดิบเป็น string) เทสต์ใหม่ใส่ 60 แถวเวลาเดียวกันแล้วไล่หน้าได้ครบไม่ซ้ำ
+- ✅ E2E `e2e/admin-settings.spec.ts` (เคสค่ากลาง desktop เท่านั้น): ปิด section + เพิ่มแบนเนอร์ (อัปโหลดรูป) → หน้าแรกเห็นภายใน 1 นาที · ตั้ง flash deal → ลูกค้าเห็นราคาดีลใน PDP → จบดีลราคาคืน · ปิดคูปองร้านพร้อมเหตุผล → ผู้ขายเห็นเหตุผลและไม่มีปุ่มเปิด · เปลี่ยนค่าธรรมเนียม + ดาวน์โหลด CSV ออเดอร์ · dev: 5 ผ่าน 3 ข้าม
+- ✅ Docker (`docker compose --profile app up --build -d --wait`, `E2E_BASE_URL=http://localhost:3000 bun run e2e`) ผ่าน 75 ข้าม 5 ไม่มี fail สองรอบติด · ก่อนหน้านั้นมี fail ครั้งคราว "ปุ่ม checkout 2 ปุ่ม" ใน checkout/after-sales/seller-orders: ตรวจแล้วเกิดบน image ของ 7A (`4200f42`) ด้วย (ชุดเต็มไม่รวม spec ใหม่ 1 ใน 2 รอบ) เป็นสำเนาที่ซ่อนจาก Suspense streaming ตามกับดักเดิมใน techContext → ใช้ `.first()`
+- ✅ SQL หลังรัน: flash deal ซ้อนช่วงใน variant เดียว 0 · คูปองที่ถูกปิดแต่ไม่มีเหตุผลหรือยังเปิด 0 · audit มี banner.create, flash_deal.create/end, coupon.disable, home.sections, settings.commission, report.export
+- ✅ ตรวจด้วยตา 1280px และ 375px ทั้ง 9 หน้าใหม่: ไม่มีหน้าล้นแนวนอน
+- ⚠️ ยังไม่ได้ตรวจ: เปิด CSV ใน Excel จริง (ตรวจ BOM/หัวคอลัมน์ด้วยเทสต์), dialog ด้วยคีย์บอร์ดล้วน
+
 ## 2026-12-11 · Phase 7A · Admin ดูแลธุรกรรม (dashboard, ตรวจสินค้า, ร้าน/ผู้ใช้, ออเดอร์/เงิน, payout, รีวิว, audit, คิวงาน) ✅
 - ✅ `bun run db:generate` ได้ migration 0013 (ตรวจก่อน apply: ไม่มีร้าน suspended/สินค้า rejected/รีวิว hidden ที่จะชน check ใหม่) แล้ว `bun run db:migrate` บน dev DB
 - ✅ `bun run typecheck` ผ่านทุก workspace · `bun run --filter web lint` ผ่าน · `bun run test` 116 pass (รวม state machine สินค้า)

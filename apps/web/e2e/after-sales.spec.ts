@@ -51,7 +51,7 @@ async function buy(shop: Page, productHref: string, quantity: number) {
   await shop.getByTestId("add-to-cart").click();
   await expect(shop.getByTestId("cart-count")).toHaveText(String(quantity));
   await shop.goto("/cart");
-  await shop.getByTestId("checkout").click();
+  await shop.getByTestId("checkout").first().click(); // a streamed copy may linger hidden (techContext)
   await expect(shop).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
   await shop.getByTestId("place-order").click();
   await expect(shop).toHaveURL(/\/pay\/mock\//);

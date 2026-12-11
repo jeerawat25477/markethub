@@ -56,6 +56,9 @@ export const categories = pgTable(
     nameEn: text("name_en").notNull(),
     icon: text("icon"),
     sortOrder: integer("sort_order").notNull().default(0),
+    /** Shown in the home page's popular categories, by popular_position (Phase 7B). */
+    isPopular: boolean("is_popular").notNull().default(false),
+    popularPosition: integer("popular_position").notNull().default(0),
     ...timestamps,
   },
   (t) => [index("categories_parent_idx").on(t.parentId, t.sortOrder)],
@@ -224,6 +227,7 @@ export const banners = pgTable(
     subtitleEn: text("subtitle_en"),
     href: text("href").notNull(),
     sortOrder: integer("sort_order").notNull().default(0),
+    isActive: boolean("is_active").notNull().default(true),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull().defaultNow(),
     endsAt: timestamp("ends_at", { withTimezone: true }),
     ...timestamps,
@@ -242,6 +246,8 @@ export const flashDeals = pgTable(
     dealAmount: integer("deal_amount").notNull(),
     startsAt: timestamp("starts_at", { withTimezone: true }).notNull(),
     endsAt: timestamp("ends_at", { withTimezone: true }).notNull(),
+    /** The admin who scheduled it (null for seed data). Windows of one variant never overlap (checked under a variant lock). */
+    createdBy: text("created_by").references(() => user.id, { onDelete: "set null" }),
     ...timestamps,
   },
   (t) => [

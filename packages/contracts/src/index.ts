@@ -16,3 +16,4 @@ export * from "./seller-orders";
 export * from "./returns";
 export * from "./reviews";
 export * from "./admin";
+export * from "./admin-settings";

@@ -38,7 +38,7 @@ export class Client {
     try {
       json = JSON.parse(text);
     } catch {}
-    return { status: res.status, body: json as any, headers: res.headers };
+    return { status: res.status, body: json as any, headers: res.headers, text };
   }
 }
 

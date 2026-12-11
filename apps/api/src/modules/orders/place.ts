@@ -1,5 +1,5 @@
 import { randomInt } from "node:crypto";
-import { couponUses, schema, stock } from "@repo/db";
+import { couponUses, schema, settings, stock } from "@repo/db";
 import { sql } from "drizzle-orm";
 import type { PlaceOrderResponse } from "@repo/contracts";
 import { rows, type Tx } from "../cart/queries";
@@ -61,6 +61,8 @@ export async function placeOrder(tx: Tx, userId: string, sessionId: string, urlF
   const held = q.groups.flatMap((g) => g.buyable.map((l) => ({ variantId: l.row.variantId, quantity: l.purchasable })));
   if (!(await stock.reserve(tx, order!.id, held, order!.paymentExpiresAt))) throw new CheckoutError("out_of_stock", 409);
 
+  // The rate an admin set (ADR-050), read in this transaction; env is only the default
+  const commissionBps = await settings.commissionBps(tx, env.COMMISSION_RATE_BPS);
   const couponHolds: couponUses.CouponHold[] = [];
   for (const [i, g] of q.groups.entries()) {
     const s = q.quote.stores[i]!;
@@ -79,8 +81,8 @@ export async function placeOrder(tx: Tx, userId: string, sessionId: string, urlF
         couponCode: s.coupon > 0 ? g.coupon!.code : null,
         couponAmount: s.coupon,
         // The fee is fixed now, so a later rate change never alters this order (ADR-040)
-        commissionBps: env.COMMISSION_RATE_BPS,
-        commissionAmount: commission(s.subtotal - s.discount, env.COMMISSION_RATE_BPS),
+        commissionBps,
+        commissionAmount: commission(s.subtotal - s.discount, commissionBps),
       })
       .returning({ id: schema.sellerOrders.id });
     if (s.coupon > 0) couponHolds.push({ couponId: g.coupon!.coupon!.id, sellerOrderId: sellerOrder!.id, amount: s.coupon });

@@ -10,12 +10,12 @@ import type { SellerContext } from "./store";
 
 type Row = {
   id: string; code: string; kind: "percent" | "amount"; percentOff: number | null; amountOff: number | null; maxDiscountAmount: number | null;
-  minSpendAmount: number; startsAt: Date; endsAt: Date; usageLimit: number | null; perUserLimit: number; usedCount: number; isActive: boolean; createdAt: Date;
+  minSpendAmount: number; startsAt: Date; endsAt: Date; usageLimit: number | null; perUserLimit: number; usedCount: number; isActive: boolean; createdAt: Date; disabledReason: string | null;
 };
 
 const COLUMNS = sql`id, code, kind, percent_off as "percentOff", amount_off as "amountOff", max_discount_amount as "maxDiscountAmount",
   min_spend_amount as "minSpendAmount", starts_at as "startsAt", ends_at as "endsAt", usage_limit as "usageLimit",
-  per_user_limit as "perUserLimit", used_count as "usedCount", is_active as "isActive", created_at as "createdAt"`;
+  per_user_limit as "perUserLimit", used_count as "usedCount", is_active as "isActive", created_at as "createdAt", disabled_reason as "disabledReason"`;
 const money = (amount: number) => ({ amount, currency: "THB" as const });
 const actor = (ctx: SellerContext) => ({ type: "user" as const, id: ctx.userId });
 
@@ -45,6 +45,7 @@ function toDto(r: Row, now = new Date()): SellerCouponDto {
     isActive: r.isActive,
     state,
     createdAt: new Date(r.createdAt).toISOString(),
+    disabledReason: r.disabledReason,
   };
 }
 
@@ -97,6 +98,8 @@ export async function updateCoupon(ctx: SellerContext, id: string, body: UpdateC
   return db.transaction(async (tx) => {
     const [current] = await rows<Row>(sql`select ${COLUMNS} from coupons where id = ${id} and store_id = ${ctx.storeId} for update`, tx);
     if (!current) throw new DomainError("not_found", 404);
+    // Switched off by an admin (ADR-053): the store cannot turn it back on
+    if (current.disabledReason !== null && body.isActive) throw new DomainError("disabled_by_admin", 409);
     const touchesValue = ["kind", "percentOff", "amountOff", "maxDiscountAmount", "minSpendAmount"].some((k) => k in body);
     const everUsed = (await rows<{ n: number }>(sql`select count(*)::int as n from coupon_redemptions where coupon_id = ${id}`, tx))[0]!.n > 0;
     if (touchesValue && everUsed) throw new DomainError("coupon_in_use", 409);

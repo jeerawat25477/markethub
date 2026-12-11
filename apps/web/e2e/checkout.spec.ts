@@ -56,7 +56,7 @@ test("search → product → cart → checkout → pay → order, and stock goes
 
   // Cart → checkout
   await page.goto("/cart");
-  await page.getByTestId("checkout").click();
+  await page.getByTestId("checkout").first().click(); // a streamed copy may linger hidden (techContext)
   await expect(page).toHaveURL(/\/checkout\/[0-9a-f-]{36}$/);
   const options = page.getByTestId("address-option");
   await expect(options).toHaveCount(2);
@@ -136,7 +136,7 @@ test("a guest is sent to sign in before checkout; checkout pages are never cache
   await page.getByTestId("add-to-cart").click();
   await expect(badge(page)).toHaveText("1");
   await page.goto("/cart");
-  await page.getByTestId("checkout").click();
+  await page.getByTestId("checkout").first().click(); // a streamed copy may linger hidden (techContext)
   await expect(page).toHaveURL(/\/sign-in\?next=%2Fcart$/);
 
   await createVerifiedUser(context, "private");

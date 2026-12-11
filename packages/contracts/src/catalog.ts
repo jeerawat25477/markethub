@@ -134,7 +134,21 @@ export const ProductCardList = T.Array(ProductCard);
 
 export const ProductsByIdsQuery = T.Object({ ids: T.String({ maxLength: 2000 }) });
 
+/** The home page's built-in sections (Phase 7B: an admin orders them and switches them off). */
+export const HOME_SECTIONS = ["banners", "categories", "flash_deals", "featured", "best_sellers", "new_arrivals"] as const;
+export const HomeSectionKey = T.Union([
+  T.Literal("banners"),
+  T.Literal("categories"),
+  T.Literal("flash_deals"),
+  T.Literal("featured"),
+  T.Literal("best_sellers"),
+  T.Literal("new_arrivals"),
+]);
+export type HomeSectionKey = Static<typeof HomeSectionKey>;
+
 export const HomeResponse = T.Object({
+  /** Enabled sections in display order; the lists of disabled ones are empty. */
+  sections: T.Array(HomeSectionKey),
   banners: T.Array(
     T.Object({ id: T.String(), image: ImageDto, title: LocalizedText, subtitle: LocalizedText, href: T.String() }),
   ),

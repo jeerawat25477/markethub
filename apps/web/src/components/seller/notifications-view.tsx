@@ -48,7 +48,11 @@ export function NotificationsView({ data }: { data: NotificationList }) {
                     ? t("storeSuspended", { reason: String(n.data.reason ?? "") })
                     : n.type === "store.reinstated"
                       ? t("storeReinstated")
-                      : t("payoutRecorded", { amount: money({ amount: Number(n.data.amount), currency: "THB" }, locale), reference: String(n.data.reference) });
+                      : n.type === "coupon.disabled"
+                        ? t("couponDisabled", { code: String(n.data.code), reason: String(n.data.reason ?? "") })
+                        : n.type === "flash_deal.scheduled"
+                          ? t("flashDealScheduled", { title: String(n.data.title), sku: String(n.data.sku), price: money({ amount: Number(n.data.dealAmount), currency: "THB" }, locale), startsAt: formatDateTime(String(n.data.startsAt), locale) })
+                          : t("payoutRecorded", { amount: money({ amount: Number(n.data.amount), currency: "THB" }, locale), reference: String(n.data.reference) });
 
   return (
     <div className="space-y-4">
@@ -66,10 +70,10 @@ export function NotificationsView({ data }: { data: NotificationList }) {
         ) : (
           <ul className="divide-y" data-testid="notifications">
             {items.map((n) => {
-              const Icon = n.type === "order.new" ? ShoppingBag : n.type === "stock.low" || n.type === "product.rejected" || n.type === "store.suspended" ? AlertTriangle : n.type.startsWith("return.") || n.type === "order.cancelled" ? Undo2 : CheckCircle2;
+              const Icon = n.type === "order.new" ? ShoppingBag : n.type === "stock.low" || n.type === "product.rejected" || n.type === "store.suspended" || n.type === "coupon.disabled" ? AlertTriangle : n.type.startsWith("return.") || n.type === "order.cancelled" ? Undo2 : CheckCircle2;
               return (
                 <li key={n.id} className={cn("flex items-start gap-3 py-3 text-sm", !n.read && "font-medium")} data-testid="notification" data-type={n.type}>
-                  <Icon className={cn("mt-0.5 size-4 shrink-0", n.type === "stock.low" || n.type === "product.rejected" || n.type === "store.suspended" ? "text-deal" : "text-success")} aria-hidden />
+                  <Icon className={cn("mt-0.5 size-4 shrink-0", n.type === "stock.low" || n.type === "product.rejected" || n.type === "store.suspended" || n.type === "coupon.disabled" ? "text-deal" : "text-success")} aria-hidden />
                   <div className="min-w-0 flex-1">
                     {n.link ? (
                       <Link href={n.link} className="hover:underline" onClick={() => !n.read && markRead({ ids: [n.id] })}>

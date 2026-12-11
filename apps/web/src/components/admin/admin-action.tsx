@@ -14,12 +14,16 @@ const KNOWN = new Set([
   "already_decided", "invalid_transition", "not_publishable", "already_suspended", "not_suspended", "insufficient_available",
   "cannot_change_self", "last_admin", "no_store", "already_banned", "not_banned", "not_overdue", "wrong_state",
   "already_hidden", "not_hidden", "not_failed", "not_found",
+  // Phase 7B
+  "taken", "in_use", "bad_parent", "too_deep", "bad_sections", "not_active", "unsupported_type", "too_large", "upload_missing",
+  "foreign_key", "already_used", "bad_window", "in_past", "too_long", "not_on_sale", "not_a_discount", "overlap", "already_started",
+  "not_running", "already_disabled", "bad_eta", "last_method", "range_too_long", "bad_range", "bad_date", "too_many_rows",
 ]);
 export const adminErrorKey = (code: string | null | undefined) => (code && KNOWN.has(code) ? code : "generic");
 
 type Props = {
   path: string;
-  method?: "POST" | "PATCH";
+  method?: "POST" | "PATCH" | "PUT" | "DELETE";
   label: string;
   /** Toast after it worked. */
   done: string;
@@ -41,7 +45,8 @@ export function AdminAction({ path, method = "POST", label, done, testId, varian
 
   async function send(extra: Record<string, unknown> = {}) {
     setBusy(true);
-    const { error } = await apiSend(method, path, { ...body, ...extra });
+    const payload = { ...body, ...extra };
+    const { error } = await apiSend(method, path, method === "DELETE" && Object.keys(payload).length === 0 ? undefined : payload);
     setBusy(false);
     if (error) {
       const message = t(`errors.${adminErrorKey(error.code)}`);
