@@ -118,6 +118,7 @@
 - **ชื่อแท็บค้างเมื่อเปลี่ยนแค่ query string (Next 16.3):** client router ใช้ `<head>` ที่ cache ไว้ของหน้าเดิม แม้ server ส่ง title ใหม่มาใน RSC (เห็นตอน login อยู่) หน้าที่ title ขึ้นกับ `searchParams` ให้ใส่ `<DocumentTitle title=…/>` (`components/catalog/document-title.tsx`) ด้วยค่าเดียวกับ `generateMetadata` · ตอนนี้ใช้ที่หน้าค้นหาที่เดียว
 - **ชื่อร้านในข้อความ th/en เขียนเป็น `{brand}`:** `i18n/request.ts` แทนด้วย `brand.name` ตอนโหลด ห้ามพิมพ์ "MarketHub" ตรง ๆ ในโค้ดหรือข้อความใหม่ (อีเมลใช้ `brand` จาก `@repo/config/brand`, ชื่อผู้ส่งอยู่ใน `MAIL_FROM`)
 - **งานล้มเหลวในคิวตกค้างจากช่วงพัฒนา:** แดชบอร์ดแอดมินนับงาน failed ทุกคิวใน Redis dev (2026-12-13 มี 3 งาน: email `queue-ok`, media `{"bogus":true}`, webhook จ่ายเงินของ payment ที่ไม่มีแล้ว) ไม่ใช่บั๊ก ดูรายละเอียดที่หน้าแอดมิน "คิวงาน"
+- **build arg ของ Docker ที่ไม่ได้ตั้งค่า = สตริงว่าง ไม่ใช่ undefined:** CI ส่ง `APP_URL=${{ vars.APP_URL }}` ตอนยังไม่มี variable → `""` แล้ว `?? default` ไม่ทำงาน `new URL("")` พังตอน prerender · ค่าจาก env ที่มีค่าเริ่มต้นให้ใช้ `||` (`siteUrl()` ใน `lib/seo.ts`, `next.config.ts`) · ทดสอบด้วย `docker build ... --build-arg APP_URL=`
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ

@@ -5,7 +5,8 @@ type Locale = "th" | "en";
 const LOCALES: Locale[] = ["th", "en"];
 
 /** Public origin of the site (APP_URL), used for absolute canonical and sitemap URLs. */
-export const siteUrl = () => (process.env.APP_URL ?? "http://localhost:3000").replace(/\/+$/, "");
+// `||`, not `??`: Docker passes an unset build arg as "" (CI without repository variables)
+export const siteUrl = () => (process.env.APP_URL || "http://localhost:3000").replace(/\/+$/, "");
 
 /** Thai lives at the root and English under /en (ADR-009). */
 export function localePath(locale: string, path: string): string {
