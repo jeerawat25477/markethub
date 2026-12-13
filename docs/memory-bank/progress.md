@@ -3,6 +3,12 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-13 · ซ้อมเดโมเส้นทางหลัก (`docs/demo-script.md`) ✅
+- ✅ ไล่จริงใน browser บน Docker: ค้นหา → สินค้า (เลือกสี/ขนาด) → ตะกร้า + คูปอง SIAM10 → login กลางทาง → เพิ่มที่อยู่ → ส่งด่วน (฿617.30) → จ่ายจำลอง → ผู้ขายแพ็ก/ส่ง (Kerry + เลขพัสดุ) → ลูกค้ารับของ → รีวิว 5 ดาว ขึ้นหน้าสินค้าพร้อมป้าย "ผู้ซื้อจริง" · Mailpit ได้อีเมลยืนยันและแจ้งส่ง
+- ✅ `bun run demo:accounts` สร้างบัญชีเดโม 3 บทบาท (รหัสใน `DEMO_PASSWORD`)
+- ✅ แก้ 4 จุด: เลือกที่อยู่ให้เมื่อเพิ่มระหว่าง checkout · ตัวเลขตะกร้าหลังจ่าย · คูปองค้างในตะกร้าหลังจ่าย · ปุ่ม "ไม่ยกเลิก" ในกล่องรีวิว/คืนสินค้า (รายละเอียดใน demo-script)
+- ✅ `bun run typecheck` + `bun run --filter web lint` ผ่าน · `bun run test` 133 pass · `bun run test:integration` 100 pass 0 fail (เทสต์ใหม่ 2 จุดล้มก่อนแก้) · E2E เต็มชุดบน Docker `--workers=4` 80 ผ่าน 7 ข้าม 1 ล้ม (foundation: สำเนาซ่อนตอน stream) → แก้เทสต์ด้วย `.first()` แล้ว `foundation --repeat-each=3` 36/36
+
 ## 2026-12-13 · ตาราง test case (`docs/test-cases.md`) ✅
 - ✅ `bun run test` 133 pass · `bun run test:integration` 99 pass 0 fail · Docker E2E (`E2E_BASE_URL=http://localhost:3000 bun run e2e --reporter=json`) 81 ผ่าน 7 ข้ามตามออกแบบ 0 fail · ผลรายเทสต์จาก JUnit/JSON report สรุปเป็น 131 test case ใน 13 หมวดตาม Master Prompt (+10 ข้อ manual ให้ผู้ใช้ตรวจเอง)
 - ✅ แก้ bug: หน้าออเดอร์หลังจ่ายค้าง "รอชำระเงิน" เมื่อ render ตกกลางการ commit → รีเฟรชตามสถานะ order · `checkout --repeat-each=3 --workers=1` 24/24

@@ -79,6 +79,7 @@ test("search → product → cart → checkout → pay → order, and stock goes
   await expect(page).toHaveURL(/\/account\/orders\/[0-9a-f-]{36}\?placed=1$/);
   await expect(page.getByTestId("order-thanks")).toBeVisible({ timeout: 20_000 });
   await expect(page.getByTestId("order-status")).toHaveAttribute("data-status", "paid");
+  await expect(badge(page)).toHaveText("0"); // the header follows at once, without a page load
   await expect(page.getByText("ผู้รับ ที่ทำงาน")).toBeVisible();
   const number = (await page.getByTestId("order-number").textContent())!.replace("เลขที่ ", "");
 

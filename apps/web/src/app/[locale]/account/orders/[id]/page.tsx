@@ -45,7 +45,7 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
 
   return (
     <div className="space-y-4">
-      <OrderRefresher active={waiting} />
+      <OrderRefresher active={waiting} paid={justPlaced && order.status === "paid"} />
       <Link href="/account/orders" className="text-sm underline underline-offset-4 hover:no-underline">
         ← {t("backToOrders")}
       </Link>

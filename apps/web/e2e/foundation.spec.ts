@@ -7,7 +7,8 @@ test("the site is Thai by default and every system check is healthy", async ({ p
   await page.goto("/status");
   await expect(page.locator("html")).toHaveAttribute("lang", "th");
   for (const name of ["database", "redis", "storage", "worker"]) {
-    await expect(page.locator(`[data-check="${name}"]`)).toHaveAttribute("data-ok", "true");
+    // The page streams in: a hidden copy may exist for a moment (techContext: Suspense)
+    await expect(page.locator(`[data-check="${name}"]`).first()).toHaveAttribute("data-ok", "true");
   }
 });
 

@@ -152,7 +152,7 @@ export function ReturnRequest({ orderId, sellerOrderId, lines, until }: { orderI
             <FormError message={error} />
             <DialogFooter>
               <button type="button" className={secondaryButton} onClick={() => setOpen(false)}>
-                {t("keep")}
+                {t("dismiss")}
               </button>
               <button type="submit" className={primaryButton} disabled={busy} data-testid="return-send">
                 {t("send")}
@@ -288,7 +288,7 @@ export function ReviewButton({ orderItemId, title, existing }: { orderItemId: st
             <FormError message={error} />
             <DialogFooter>
               <button type="button" className={secondaryButton} onClick={() => setOpen(false)}>
-                {t("keep")}
+                {t("dismiss")}
               </button>
               <button type="submit" className={primaryButton} disabled={busy} data-testid="review-save">
                 {t("save")}

@@ -192,6 +192,15 @@ export function toCheckoutDto(q: Quote, addresses: AddressDto[]): CheckoutDto {
   };
 }
 
+/** Sets the address of a session that has none yet; a session that already has one is left alone. */
+export async function adoptAddress(session: Session, addressId: string): Promise<Session> {
+  await db
+    .update(schema.checkoutSessions)
+    .set({ addressId })
+    .where(and(eq(schema.checkoutSessions.id, session.id), isNull(schema.checkoutSessions.addressId)));
+  return getSession(session.userId, session.id);
+}
+
 export async function updateSession(
   userId: string,
   id: string,

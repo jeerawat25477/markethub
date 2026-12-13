@@ -1,15 +1,16 @@
-# Active context (2026-12-11)
+# Active context (2026-12-13)
 
-## สถานะ: Phase 8 (Hardening + Deploy) เสร็จส่วนโค้ด ตรวจในเครื่องครบ และ commit แล้ว (`3f24bc4`)
-- แผน: `docs/phases/phase-8.md` (มีหัวข้อ "สิ่งที่ต่างจากแผน") · การตัดสินใจ: ADR-055 ถึง ADR-060 · ผลตรวจ: `progress.md` หัวข้อ Phase 8 · คู่มือ deploy: `docs/deploy.md`
-- Docker app containers (api/worker/web) build ด้วยโค้ด Phase 8 และรันอยู่ที่ 3000/4000/4001
-- stack prod-local (`markethub-prod`) หยุดแล้ว แต่เก็บ volume ไว้ (มีสินค้า seed) · `.env.prod.local` อยู่ในเครื่องเท่านั้น
-- ยังไม่มี git remote: CI ใหม่ (`check` / `integration` / `e2e` → `docker` → `deploy`) ยังไม่เคยรันบน GitHub
+## สถานะ: Phase 8 เสร็จส่วนโค้ด (`3f24bc4`) · มีตาราง test case (`docs/test-cases.md`, `45fe4c9`) · ซ้อมเดโมเส้นทางหลักแล้ว (`docs/demo-script.md`)
+- deploy พักไว้ก่อนตามที่ผู้ใช้ขอ: รอคำตอบพี่เลี้ยง 4 ข้อ (ต้อง deploy Coolify ไหม, ต้องใช้ R2 จริงไหม, มี master prompt ฉบับเต็มไหม (ไฟล์ตัดที่ §10 "Transiti"), หัวข้อ study ต้องส่งอะไร)
+- ผู้ใช้รันเทสต์เองได้แล้ว (unit, integration, Playwright UI) · บัญชีเดโมสร้างด้วย `bun run demo:accounts` (รหัสใน `DEMO_PASSWORD` ของ `.env`)
+- Docker dev stack รันอยู่ (Redis host port 16379 ผ่าน `REDIS_PORT` ใน `.env`) · ยังไม่มี git remote
 
-## ขั้นต่อไป
-1. ผู้ใช้ให้ URL ของ GitHub repo → เพิ่ม remote + push (ถามก่อน) → ดู CI จนเขียวทุก job · ตั้ง repository variables `APP_URL`, `STORAGE_PUBLIC_URL`, `STORAGE_ENDPOINT` ก่อน build image จริง
-2. เมื่อมีบัญชี R2/Coolify: ทำตาม `docs/deploy.md` แล้ว `storage:check` กับ R2 และ deploy จริง
+## ขั้นต่อไป (ตามลำดับที่ตกลงกับผู้ใช้)
+1. ผู้ใช้: ตรวจข้อ manual 10 ข้อในหมวด 13 ของ `docs/test-cases.md` และซ้อมเดโมเองตาม `docs/demo-script.md`
+2. ผู้ใช้สร้าง GitHub repo แล้วส่ง URL → push (ถามก่อน) → ดู CI จนเขียว · ตั้ง repository variables `APP_URL`, `STORAGE_PUBLIC_URL`, `STORAGE_ENDPOINT`
+3. ช่วยร่างเนื้อหาสไลด์ (ผู้ใช้ทำสไลด์เอง)
+4. ขึ้นกับคำตอบพี่เลี้ยง: R2/Coolify ตาม `docs/deploy.md`, เทียบ master prompt ฉบับเต็ม, รายงานหัวข้อ study
 
 ## คำถามที่ยังเปิด
-- URL ของ GitHub repo และโดเมนที่จะใช้จริง (ต้องใช้ทั้ง build arg ของ web และ CORS ของ R2)
-- Lighthouse ยังไม่ได้วัด (ต้องติดตั้งเครื่องมือเพิ่ม ถ้าต้องการ)
+- คำตอบของพี่เลี้ยง 4 ข้อข้างบน · URL ของ GitHub repo และโดเมน
+- Lighthouse ยังไม่ได้วัด

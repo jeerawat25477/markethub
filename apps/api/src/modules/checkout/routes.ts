@@ -30,8 +30,11 @@ export async function checkoutGuarded<T>(run: () => Promise<T>, status: (code: n
 }
 
 const view = async (userId: string, id: string) => {
-  const session = await q.getSession(userId, id);
-  return q.toCheckoutDto(await q.buildQuote(session, urlFor), await listAddresses(userId));
+  let session = await q.getSession(userId, id);
+  const addresses = await listAddresses(userId); // default first
+  // An address added after the session started (none existed then) is taken up on the next view
+  if (!session.addressId && addresses[0]) session = await q.adoptAddress(session, addresses[0].id);
+  return q.toCheckoutDto(await q.buildQuote(session, urlFor), addresses);
 };
 
 const errors = { 401: ErrorResponse, 404: ErrorResponse, 409: CheckoutErrorResponse, 422: t.Union([ErrorResponse, CouponErrorResponse]) };

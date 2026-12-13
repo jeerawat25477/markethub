@@ -127,6 +127,16 @@ async function removeBoughtFromCart(tx: Tx, order: OrderRow) {
   await tx
     .delete(schema.cartItems)
     .where(and(eq(schema.cartItems.cartId, cartId), inArray(schema.cartItems.variantId, bought.map((b) => b.variantId))));
+  // A store's coupon was used on this order: drop it once nothing of that store is left in the cart,
+  // so it does not come back (and block checkout) the next time the shopper buys there
+  await tx.execute(sql`
+    update carts c set coupons = c.coupons - coalesce((
+      select array_agg(so.store_id::text) from seller_orders so
+      where so.order_id = ${order.id} and not exists (
+        select 1 from cart_items ci join product_variants v on v.id = ci.variant_id join products p on p.id = v.product_id
+        where ci.cart_id = c.id and p.store_id = so.store_id)
+    ), '{}'::text[])
+    where c.id = ${cartId}`);
 }
 
 async function notify(tx: Tx, order: OrderRow, kind: "confirmed" | "refunded") {

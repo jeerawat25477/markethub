@@ -73,6 +73,8 @@ Or one at a time: `bun run dev:web`, `bun run dev:api`, `bun run dev:worker`.
 bun run user:role you@example.com admin   # customer | seller | admin, written to audit_logs
 ```
 
+For a demo (dev only), `bun run demo:accounts` makes verified `demo-customer`, `demo-seller` (owner of the seeded store Siam Style) and `demo-admin` @markethub.test accounts with the password in `DEMO_PASSWORD`; the walkthrough is `docs/demo-script.md`.
+
 Sellers manage their store, products, variants, prices and stock at `/seller`. Products start as drafts; the seller submits one for review (needs a variant on sale and a picture) and it goes on sale once an admin approves it at `/admin/products`. Pictures upload straight to storage with a presigned PUT; the worker's `media` queue (sharp) writes a 400px WebP thumbnail, so run the worker.
 
 **CSV import** (`/seller/imports`, template download on the page): UTF-8, one row per variant, at most 1,000 rows, columns `handle,title,category,brand,description,sku,color,size,price,compare_at,stock`. Rows with the same `handle` form one product (an existing handle of yours updates it); `category` is a sub-category slug such as `men-clothing`; prices are in baht (`199.50`); `stock` sets the stock count. Bad cells are reported per row with an `errors.csv` download; good rows are still saved, new products as drafts. The worker's `imports` queue asks the API to run the import through `/api/internal/jobs/catalog-import`, signed with `INTERNAL_JOB_SECRET` (at least 32 characters, same value for api and worker).

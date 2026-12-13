@@ -260,6 +260,28 @@ describe.skipIf(!enabled)("what blocks an order", () => {
   });
 });
 
+describe.skipIf(!enabled)("address added during checkout", () => {
+  test("a first address added after the session started is picked up on the next quote", async () => {
+    const [v] = await plainVariants(1);
+    const client = new Client();
+    await verifiedClient("late-address", client);
+    const sessionId = await buyNow(client, v!.id);
+    expect((await quote(client, sessionId)).blockers).toEqual(["no_address"]);
+    const added = await client.request("POST", "/api/account/addresses", {
+      recipientName: "ทดสอบ ที่อยู่ทีหลัง",
+      phone: "0812345678",
+      line1: "1 ถนนพระราม 1",
+      subdistrictId: 100402,
+      postalCode: "10500",
+      isDefault: true,
+    });
+    expect(added.status).toBe(201);
+    const q = await quote(client, sessionId);
+    expect(q.blockers).toEqual([]);
+    expect(q.address?.recipientName).toBe("ทดสอบ ที่อยู่ทีหลัง");
+  });
+});
+
 describe.skipIf(!enabled)("time limit", () => {
   test("the worker releases expired stock; a late payment takes it again", async () => {
     const [v] = await plainVariants(1, 20, 8);

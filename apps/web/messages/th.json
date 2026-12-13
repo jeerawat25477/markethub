@@ -1502,6 +1502,7 @@
     "reason": "เหตุผล",
     "reasonPlaceholder": "เช่น สั่งผิดขนาด",
     "keep": "ไม่ยกเลิก",
+    "dismiss": "ยกเลิก",
     "confirmCancel": "ยืนยันยกเลิก",
     "cancelled": "ยกเลิกแล้ว คืนเงินเรียบร้อย",
     "cancelledBy": "ยกเลิกโดย{by, select, customer {คุณ} other {ร้าน}} เมื่อ {date}: {reason}",

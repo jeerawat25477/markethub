@@ -153,6 +153,10 @@ describe.skipIf(!enabled)("store coupons through checkout", () => {
     const detail = await order(client, orderId);
     expect(detail.sellerOrders[0]!.couponCode).toBe(code);
     expect(detail.totals.coupon.amount).toBe(expected);
+    // The store's items left the cart, so its coupon left too: it would block the next checkout there
+    const cart = (await client.request("GET", "/api/cart")).body as CartDto;
+    expect(cart.groups).toEqual([]);
+    expect(await one<{ coupons: object }>(sql`select c.coupons from carts c join orders o on o.user_id = c.user_id where o.id = ${orderId}`)).toEqual({ coupons: {} });
   });
 
   test("a failed payment and an expired order both give the use back", async () => {

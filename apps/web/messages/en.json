@@ -1502,6 +1502,7 @@
     "reason": "Reason",
     "reasonPlaceholder": "e.g. ordered the wrong size",
     "keep": "Keep",
+    "dismiss": "Cancel",
     "confirmCancel": "Cancel items",
     "cancelled": "Cancelled and refunded",
     "cancelledBy": "Cancelled by {by, select, customer {you} other {the store}} on {date}: {reason}",

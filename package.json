@@ -25,6 +25,7 @@
     "storage:init": "bun --env-file=.env scripts/init-storage.ts",
     "storage:check": "bun --env-file=.env scripts/check-storage.ts",
     "user:role": "bun --env-file=.env scripts/user-role.ts",
+    "demo:accounts": "bun --env-file=.env scripts/demo-accounts.ts",
     "db:seed:geo": "bun run --filter @repo/db db:seed:geo"
   },
   "devDependencies": {
