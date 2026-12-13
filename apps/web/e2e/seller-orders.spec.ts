@@ -72,11 +72,12 @@ test("coupon in the cart → pay → seller packs and ships → shopper confirms
   await shop.getByTestId("add-to-cart").click();
   await expect(shop.getByTestId("cart-count")).toHaveText("1");
   await shop.goto("/cart");
-  await shop.getByTestId("coupon-input").fill("NOPE-0000");
-  await shop.getByTestId("coupon-apply").click();
+  // The cart streams in: a hidden copy may exist for a moment (techContext: Suspense)
+  await shop.getByTestId("coupon-input").first().fill("NOPE-0000");
+  await shop.getByTestId("coupon-apply").first().click();
   await expect(shop.getByTestId("coupon-error")).toHaveText("ไม่พบโค้ดนี้ในร้านนี้");
-  await shop.getByTestId("coupon-input").fill(code.toLowerCase());
-  await shop.getByTestId("coupon-apply").click();
+  await shop.getByTestId("coupon-input").first().fill(code.toLowerCase());
+  await shop.getByTestId("coupon-apply").first().click();
   await expect(shop.getByTestId("coupon-discount")).toHaveAttribute("data-amount", "10000");
   await expect(shop.getByTestId("summary-coupon")).toContainText("100");
 

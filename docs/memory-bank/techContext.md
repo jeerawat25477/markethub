@@ -23,7 +23,7 @@
 | web (Next) | 3000 |
 | api (Elysia) | 4000 |
 | Postgres | **15432** → 5432 ใน container |
-| Redis | 6379 |
+| Redis | 6379 (เครื่องนี้ใช้ 16379 ผ่าน `REDIS_PORT` ใน `.env`) |
 | RustFS (S3) API / console | 9000 / 9001 |
 | Mailpit SMTP / UI | 1025 / 8025 |
 | worker health | 4001 |
@@ -112,6 +112,9 @@
 - **E2E กับ stack อื่น:** `E2E_BASE_URL`, `E2E_MAILPIT`, `E2E_DATABASE_URL` (เช่น prod-local ที่ :3100/:8125/:15433)
 - **`run:` ใน GitHub Actions ที่มี `": "` (เช่น header):** YAML ตีความเป็น mapping ใช้ block scalar `run: |`
 - **ประสิทธิภาพค้นหา (EXPLAIN, 2026-12-11):** สินค้า 5,103 ชิ้น (seed ×80 ใน DB test) ทั้งหน้า ~210 ms, ค้นคำไทย 36 ms, อังกฤษ 5 ms, กรองหมวด ~120 ms, เรียงราคา ~125 ms, หน้า 5 ~480 ms (ทุกแถวตรงเงื่อนไข) · index ที่ใช้: trigram, variant, inventory pkey · facet ไม่ join รูปแล้ว (`PRICE_STOCK_FROM`) · เกิน ~50,000 สินค้าควรมีตาราง card ที่คำนวณไว้ หรือ search engine แยก
+- **Windows จองพอร์ต 6296–6395 หลัง restart (รวม 6379 ของ Redis):** container redis ขึ้นไม่ได้ "ports are not available" · ตั้ง `REDIS_PORT=16379` และ `REDIS_URL=redis://localhost:16379` ใน `.env` (compose อ่าน `REDIS_PORT`) · ตรวจช่วงที่จองด้วย `netsh interface ipv4 show excludedportrange protocol=tcp`
+- **E2E ที่ซื้อสินค้าห้ามรันซ้ำขนาน (`--repeat-each` ต้องคู่ `--workers=1`):** สำเนาของเทสต์เดียวกันซื้อ SKU เดียวกัน ตัวเลขสต็อกที่เช็คจะชนกัน
+- **หน้าออเดอร์อ่าน order กับ payment แยกกัน:** render อาจตกตรงกลาง (payment สำเร็จ แต่ order ยังรอชำระ) `OrderRefresher` จึงต้องรีเฟรชตามสถานะ order ไม่ใช่สถานะ payment
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ

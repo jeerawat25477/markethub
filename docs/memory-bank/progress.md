@@ -3,6 +3,12 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-13 · ตาราง test case (`docs/test-cases.md`) ✅
+- ✅ `bun run test` 133 pass · `bun run test:integration` 99 pass 0 fail · Docker E2E (`E2E_BASE_URL=http://localhost:3000 bun run e2e --reporter=json`) 81 ผ่าน 7 ข้ามตามออกแบบ 0 fail · ผลรายเทสต์จาก JUnit/JSON report สรุปเป็น 131 test case ใน 13 หมวดตาม Master Prompt (+10 ข้อ manual ให้ผู้ใช้ตรวจเอง)
+- ✅ แก้ bug: หน้าออเดอร์หลังจ่ายค้าง "รอชำระเงิน" เมื่อ render ตกกลางการ commit → รีเฟรชตามสถานะ order · `checkout --repeat-each=3 --workers=1` 24/24
+- ✅ แก้เทสต์ `seller-orders` ช่องคูปองซ้ำชั่วขณะ (`.first()`) · repeat 3 รอบ 6/6
+- ✅ Redis ย้าย host port เป็น `REDIS_PORT` (เครื่องนี้ 16379) เพราะ Windows จองช่วงพอร์ตหลัง restart · web lint + tsc ผ่าน
+
 ## 2026-12-11 · Phase 8 · Hardening + Deploy (rate limit, security headers, SEO, a11y, prod compose, CI) ✅ ส่วนโค้ด
 - ✅ `bun run typecheck` ผ่านทุก workspace · `bun run --filter web lint` ผ่าน · คีย์ th/en ตรงกัน · `bun run test` 133 pass 0 fail (เพิ่ม `rate-limit.test.ts`, `security-headers.test.ts`, `seo.test.ts`)
 - ✅ `bun run test:integration` 99 pass 0 fail ใน 12 ไฟล์ รวม `rate-limit.integration.test.ts` (ตะกร้า guest เกิน 60 → 429 + `Retry-After` ≤ 60, IP อื่นยัง 200 · ผู้ใช้ login บน IP เดียวกันนับแยกต่อบัญชี) และ `hardening.integration.test.ts` (`nosniff` ทุก response, `private, no-store` บนตะกร้า/ออเดอร์, sitemap มีเฉพาะสินค้าที่ขายอยู่ + เวลา ISO, migrate รันซ้ำได้)

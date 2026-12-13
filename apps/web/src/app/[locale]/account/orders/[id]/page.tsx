@@ -39,7 +39,9 @@ export default async function OrderPage({ params, searchParams }: PageProps<"/[l
   const ta = await getTranslations("AfterSales");
   const locale = await getLocale();
   const justPlaced = (await searchParams).placed === "1";
-  const waiting = justPlaced && order.status === "pending_payment" && order.payment?.status === "pending";
+  // Keep refreshing until the order itself says paid: order and payment are read separately,
+  // so a render can land between the two (payment succeeded, order not yet paid).
+  const waiting = justPlaced && order.status === "pending_payment" && order.payment?.status !== "failed";
 
   return (
     <div className="space-y-4">
