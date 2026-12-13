@@ -3,6 +3,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { createAuthMiddleware, getIP } from "better-auth/api";
 import { admin } from "better-auth/plugins";
 import type { AuthEnv, Static } from "@repo/config";
+import { brand } from "@repo/config/brand";
 import type { db as Db, schema as Schema } from "@repo/db";
 
 export * from "./permissions";
@@ -53,7 +54,7 @@ export function createAuth({ db, schema, env, sendMail, onSessionCreated }: Crea
     sendMail({ kind, to: user.email, name: user.name, locale: toLocale(user.locale), url });
 
   return betterAuth({
-    appName: "MarketHub",
+    appName: brand.name,
     baseURL: env.APP_URL,
     secret: env.BETTER_AUTH_SECRET,
     trustedOrigins: [env.APP_URL],

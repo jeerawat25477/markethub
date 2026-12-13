@@ -115,6 +115,9 @@
 - **Windows จองพอร์ต 6296–6395 หลัง restart (รวม 6379 ของ Redis):** container redis ขึ้นไม่ได้ "ports are not available" · ตั้ง `REDIS_PORT=16379` และ `REDIS_URL=redis://localhost:16379` ใน `.env` (compose อ่าน `REDIS_PORT`) · ตรวจช่วงที่จองด้วย `netsh interface ipv4 show excludedportrange protocol=tcp`
 - **E2E ที่ซื้อสินค้าห้ามรันซ้ำขนาน (`--repeat-each` ต้องคู่ `--workers=1`):** สำเนาของเทสต์เดียวกันซื้อ SKU เดียวกัน ตัวเลขสต็อกที่เช็คจะชนกัน
 - **หน้าออเดอร์อ่าน order กับ payment แยกกัน:** render อาจตกตรงกลาง (payment สำเร็จ แต่ order ยังรอชำระ) `OrderRefresher` จึงต้องรีเฟรชตามสถานะ order ไม่ใช่สถานะ payment
+- **ชื่อแท็บค้างเมื่อเปลี่ยนแค่ query string (Next 16.3):** client router ใช้ `<head>` ที่ cache ไว้ของหน้าเดิม แม้ server ส่ง title ใหม่มาใน RSC (เห็นตอน login อยู่) หน้าที่ title ขึ้นกับ `searchParams` ให้ใส่ `<DocumentTitle title=…/>` (`components/catalog/document-title.tsx`) ด้วยค่าเดียวกับ `generateMetadata` · ตอนนี้ใช้ที่หน้าค้นหาที่เดียว
+- **ชื่อร้านในข้อความ th/en เขียนเป็น `{brand}`:** `i18n/request.ts` แทนด้วย `brand.name` ตอนโหลด ห้ามพิมพ์ "MarketHub" ตรง ๆ ในโค้ดหรือข้อความใหม่ (อีเมลใช้ `brand` จาก `@repo/config/brand`, ชื่อผู้ส่งอยู่ใน `MAIL_FROM`)
+- **งานล้มเหลวในคิวตกค้างจากช่วงพัฒนา:** แดชบอร์ดแอดมินนับงาน failed ทุกคิวใน Redis dev (2026-12-13 มี 3 งาน: email `queue-ok`, media `{"bogus":true}`, webhook จ่ายเงินของ payment ที่ไม่มีแล้ว) ไม่ใช่บั๊ก ดูรายละเอียดที่หน้าแอดมิน "คิวงาน"
 
 ## บัญชีและ secret
 - `.env` ไม่ commit ใช้ `.env.example` เป็นแม่แบบ

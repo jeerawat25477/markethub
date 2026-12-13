@@ -1,10 +1,10 @@
 {
   "Meta": {
-    "title": "MarketHub — Everything in one place",
+    "title": "{brand} — Everything in one place",
     "description": "An online marketplace bringing many stores and products together"
   },
   "Header": {
-    "home": "MarketHub home",
+    "home": "{brand} home",
     "language": "Language",
     "search": "Search products",
     "searchPlaceholder": "Search products, brands or categories",
@@ -31,7 +31,7 @@
     "cartItems": "{count, plural, =0 {empty} one {# item} other {# items}}",
     "wishlist": "Wishlist",
     "orders": "Orders",
-    "sell": "Sell on MarketHub",
+    "sell": "Sell on {brand}",
     "sellerCenter": "Seller Center",
     "admin": "Admin"
   },
@@ -48,13 +48,13 @@
       "storage": "File storage (S3)",
       "worker": "Background worker"
     },
-    "pageTitle": "MarketHub system status"
+    "pageTitle": "{brand} system status"
   },
   "Footer": {
     "rights": "© {year} {company}. All rights reserved.",
     "help": "Help",
     "helpLinks": "Help links",
-    "sell": "Sell on MarketHub"
+    "sell": "Sell on {brand}"
   },
   "Home": {
     "heroPrev": "Previous slide",
@@ -67,7 +67,7 @@
     "flashDeals": "Flash Deals",
     "flashDealsNote": "Time-limited prices; they return to normal when the timer ends",
     "featured": "Featured",
-    "featuredNote": "Picked by the MarketHub team",
+    "featuredNote": "Picked by the {brand} team",
     "bestSellers": "Best sellers",
     "bestSellersNote": "Ranked by units actually sold",
     "newArrivals": "New arrivals",
@@ -140,7 +140,7 @@
     "priceMax": "Max",
     "apply": "Apply",
     "rating": "Customer rating",
-    "ratingUp": "{n} stars & up",
+    "ratingUp": "{n, plural, one {# star} other {# stars}} & up",
     "availability": "Availability",
     "inStockOnly": "In stock only",
     "sortBy": "Sort by",
@@ -180,7 +180,7 @@
     "signUpSubmit": "Create account",
     "submitting": "Sending…",
     "noAccount": "New here?",
-    "createAccount": "Create your MarketHub account",
+    "createAccount": "Create your {brand} account",
     "haveAccount": "Already have an account?",
     "forgot": "Forgot password?",
     "terms": "By creating an account, you agree to {brand}'s conditions of use and privacy notice.",
@@ -520,7 +520,7 @@
     "backToCheckout": "Back to checkout"
   },
   "Sell": {
-    "title": "Sell on MarketHub",
+    "title": "Sell on {brand}",
     "lead": "Open a store for free, list your own products and manage stock and prices in Seller Center.",
     "step1": "Apply with your store name and contact details",
     "step2": "Our team reviews your store and emails you the result",
@@ -1470,7 +1470,7 @@
     "perUserLimit": "Uses per buyer",
     "save": "Save",
     "cancel": "Cancel",
-    "disabledByAdmin": "Disabled by MarketHub: {reason}"
+    "disabledByAdmin": "Disabled by {brand}: {reason}"
   },
   "Notifications": {
     "title": "Notifications",
@@ -1491,7 +1491,7 @@
     "storeSuspended": "Your store was suspended: {reason}",
     "storeReinstated": "Your store was reinstated",
     "payoutRecorded": "A payout of {amount} was recorded (ref {reference})",
-    "couponDisabled": "Coupon {code} was disabled by MarketHub: {reason}",
+    "couponDisabled": "Coupon {code} was disabled by {brand}: {reason}",
     "flashDealScheduled": "Flash deal on {title} ({sku}) at {price} from {startsAt}"
   },
   "AfterSales": {

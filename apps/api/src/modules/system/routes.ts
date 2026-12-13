@@ -1,6 +1,7 @@
 import { Elysia, t } from "elysia";
 import { sql } from "drizzle-orm";
 import { db } from "@repo/db";
+import { brand } from "@repo/config/brand";
 import { ErrorResponse, HealthResponse, TestEmailBody, TestEmailResponse } from "@repo/contracts";
 import { env } from "../../env";
 import { enqueueOutbox } from "../../lib/outbox";
@@ -48,7 +49,7 @@ export const systemRoutes = new Elysia({ prefix: "/api" })
       if (env.NODE_ENV === "production") return status(404, { error: "not found" });
       const outboxEventId = await enqueueOutbox("email.send", {
         to: body.to,
-        subject: "MarketHub: ทดสอบระบบอีเมล",
+        subject: `${brand.name}: ทดสอบระบบอีเมล`,
         text: "ถ้าคุณเห็นอีเมลนี้ แปลว่า API → outbox → BullMQ → worker → SMTP ทำงานครบ",
       });
       return { outboxEventId };

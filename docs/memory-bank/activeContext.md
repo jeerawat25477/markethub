@@ -6,7 +6,7 @@
 - Docker dev stack รันอยู่ (Redis host port 16379 ผ่าน `REDIS_PORT` ใน `.env`) · ยังไม่มี git remote
 
 ## ขั้นต่อไป (ตามลำดับที่ตกลงกับผู้ใช้)
-1. ผู้ใช้: ตรวจข้อ manual 10 ข้อในหมวด 13 ของ `docs/test-cases.md` และซ้อมเดโมเองตาม `docs/demo-script.md`
+1. ~~ตรวจ manual 10 ข้อ~~ ผ่านครบ (2026-12-13) · ผู้ใช้ซ้อมเดโมเองตาม `docs/demo-script.md`
 2. ผู้ใช้สร้าง GitHub repo แล้วส่ง URL → push (ถามก่อน) → ดู CI จนเขียว · ตั้ง repository variables `APP_URL`, `STORAGE_PUBLIC_URL`, `STORAGE_ENDPOINT`
 3. ช่วยร่างเนื้อหาสไลด์ (ผู้ใช้ทำสไลด์เอง)
 4. ขึ้นกับคำตอบพี่เลี้ยง: R2/Coolify ตาม `docs/deploy.md`, เทียบ master prompt ฉบับเต็ม, รายงานหัวข้อ study

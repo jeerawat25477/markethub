@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { getTranslations, setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
 import type { SearchResponse } from "@repo/contracts";
+import { DocumentTitle } from "@/components/catalog/document-title";
 import { Listing } from "@/components/catalog/listing";
 import { apiGet } from "@/lib/api";
 import { readListingParams, toApiQuery } from "@/lib/catalog";
@@ -23,5 +24,11 @@ export default async function SearchPage({ params, searchParams }: PageProps<"/[
     getTranslations("Listing"),
     apiGet<SearchResponse>(`/api/catalog/search?${toApiQuery(p)}`),
   ]);
-  return <Listing base="/search" params={p} result={result} title={p.q ? t("searchTitle", { q: p.q }) : t("allProducts")} showCategories />;
+  const title = p.q ? t("searchTitle", { q: p.q }) : t("allProducts");
+  return (
+    <>
+      <DocumentTitle title={title} />
+      <Listing base="/search" params={p} result={result} title={title} showCategories />
+    </>
+  );
 }

@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { createVerifiedUser } from "./helpers";
 
 /**
  * Phase 1 (internship step 2.4, product pages): real data from Postgres via the API.
@@ -103,6 +104,23 @@ test("unknown products and categories are 404s", async ({ page }) => {
   expect((await page.goto("/p/does-not-exist"))?.status()).toBe(404);
   await expect(page.getByRole("heading", { name: "ไม่พบสินค้านี้" })).toBeVisible();
   expect((await page.goto("/c/does-not-exist"))?.status()).toBe(404);
+});
+
+test("a second search from the results page updates the tab title", async ({ page, context }) => {
+  await createVerifiedUser(context, "title");
+  for (const [path, label, title] of [
+    ["/search?q=cotton", "ค้นหาสินค้า", (q: string) => `ผลการค้นหา “${q}”`],
+    ["/en/search?q=cotton", "Search products", (q: string) => `Results for “${q}”`],
+  ] as const) {
+    await page.goto(path);
+    await expect(page).toHaveTitle(title("cotton"));
+    const box = page.getByRole("combobox", { name: label });
+    await box.fill("polo");
+    await box.press("Enter");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title("polo"));
+    // Client navigation that changes only ?q= — Next reuses the cached <head> here
+    await expect(page).toHaveTitle(title("polo"));
+  }
 });
 
 test("an empty search explains itself and offers a way out", async ({ page }) => {

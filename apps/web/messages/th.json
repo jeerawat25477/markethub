@@ -1,10 +1,10 @@
 {
   "Meta": {
-    "title": "MarketHub — ช้อปทุกอย่างในที่เดียว",
+    "title": "{brand} — ช้อปทุกอย่างในที่เดียว",
     "description": "ตลาดออนไลน์ที่รวมร้านค้าและสินค้าหลากหลาย"
   },
   "Header": {
-    "home": "หน้าแรก MarketHub",
+    "home": "หน้าแรก {brand}",
     "language": "ภาษา",
     "search": "ค้นหาสินค้า",
     "searchPlaceholder": "ค้นหาสินค้า แบรนด์ หรือหมวดหมู่",
@@ -48,7 +48,7 @@
       "storage": "ที่เก็บไฟล์ (S3)",
       "worker": "Worker ประมวลผลเบื้องหลัง"
     },
-    "pageTitle": "สถานะระบบ MarketHub"
+    "pageTitle": "สถานะระบบ {brand}"
   },
   "Footer": {
     "rights": "© {year} {company} สงวนลิขสิทธิ์",
@@ -67,7 +67,7 @@
     "flashDeals": "Flash Deals",
     "flashDealsNote": "ราคาพิเศษตามเวลาที่กำหนด หมดเวลาแล้วกลับเป็นราคาปกติ",
     "featured": "สินค้าแนะนำ",
-    "featuredNote": "คัดเลือกโดยทีมงาน MarketHub",
+    "featuredNote": "คัดเลือกโดยทีมงาน {brand}",
     "bestSellers": "สินค้าขายดี",
     "bestSellersNote": "เรียงตามจำนวนชิ้นที่ขายได้จริง",
     "newArrivals": "มาใหม่",
@@ -180,7 +180,7 @@
     "signUpSubmit": "สร้างบัญชี",
     "submitting": "กำลังส่ง…",
     "noAccount": "ยังไม่มีบัญชี?",
-    "createAccount": "สร้างบัญชี MarketHub",
+    "createAccount": "สร้างบัญชี {brand}",
     "haveAccount": "มีบัญชีอยู่แล้ว?",
     "forgot": "ลืมรหัสผ่าน?",
     "terms": "เมื่อสร้างบัญชี ถือว่าคุณยอมรับเงื่อนไขการใช้งานและนโยบายความเป็นส่วนตัวของ {brand}",
@@ -520,7 +520,7 @@
     "backToCheckout": "กลับไปหน้าชำระเงิน"
   },
   "Sell": {
-    "title": "ขายสินค้ากับ MarketHub",
+    "title": "ขายสินค้ากับ {brand}",
     "lead": "เปิดร้านฟรี ลงสินค้าเอง จัดการสต็อกและราคาได้จาก Seller Center",
     "step1": "สมัครเปิดร้าน กรอกชื่อร้านและข้อมูลติดต่อ",
     "step2": "ทีมงานตรวจและอนุมัติร้าน แจ้งผลทางอีเมล",
@@ -1470,7 +1470,7 @@
     "perUserLimit": "สิทธิ์ต่อคน",
     "save": "บันทึก",
     "cancel": "ยกเลิก",
-    "disabledByAdmin": "ถูกปิดโดย MarketHub: {reason}"
+    "disabledByAdmin": "ถูกปิดโดย {brand}: {reason}"
   },
   "Notifications": {
     "title": "การแจ้งเตือน",
@@ -1491,7 +1491,7 @@
     "storeSuspended": "ร้านของคุณถูกระงับ: {reason}",
     "storeReinstated": "ร้านของคุณถูกปลดระงับแล้ว",
     "payoutRecorded": "บันทึกการโอนเงิน {amount} ให้ร้านแล้ว (อ้างอิง {reference})",
-    "couponDisabled": "คูปอง {code} ถูกปิดโดย MarketHub: {reason}",
+    "couponDisabled": "คูปอง {code} ถูกปิดโดย {brand}: {reason}",
     "flashDealScheduled": "Flash deal สินค้า {title} ({sku}) ราคา {price} เริ่ม {startsAt}"
   },
   "AfterSales": {

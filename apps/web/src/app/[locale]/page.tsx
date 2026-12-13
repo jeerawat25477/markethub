@@ -3,6 +3,7 @@ import { getTranslations, setRequestLocale } from "next-intl/server";
 import { connection } from "next/server";
 import type { ReactNode } from "react";
 import type { HomeResponse } from "@repo/contracts";
+import { brand } from "@/config/brand";
 import { ProductRail } from "@/components/catalog/product-rail";
 import { HeroCarousel } from "@/components/home/hero-carousel";
 import { RecentlyViewed } from "@/components/home/recently-viewed";
@@ -79,7 +80,7 @@ export default async function HomePage({ params }: PageProps<"/[locale]">) {
 
   return (
     <div className="mx-auto flex w-full max-w-7xl flex-col gap-5 px-4 py-4">
-      <h1 className="sr-only">MarketHub</h1>
+      <h1 className="sr-only">{brand.name}</h1>
       {order.map((key, i) => [sections[key], i === firstRail ? <RecentlyViewed key="recent" /> : null])}
       {firstRail === -1 ? <RecentlyViewed /> : null}
     </div>

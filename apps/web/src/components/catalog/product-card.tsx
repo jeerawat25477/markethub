@@ -51,7 +51,8 @@ export function ProductCard({ product, priority = false, className }: { product:
       </div>
       <span
         aria-hidden
-        className="pointer-events-none absolute inset-0 rounded-lg ring-cta ring-offset-2 group-has-[a:focus-visible]:ring-2"
+        // Drawn inside the edge: the card clips anything outside it (overflow-hidden for the rounded image)
+        className="pointer-events-none absolute inset-0 rounded-lg ring-cta ring-inset group-has-[a:focus-visible]:ring-[3px]"
       />
     </article>
   );
