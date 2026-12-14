@@ -3,6 +3,10 @@
 บันทึกเฉพาะสิ่งที่ **ตรวจแล้วว่าทำงานจริง** พร้อมวิธีตรวจ ถ้ายังไม่ได้ตรวจให้เขียนไว้ใน `activeContext.md` แทน
 ใหม่อยู่บนสุด · รูปแบบ: `วันที่ · Phase · ผ่านอะไร · ตรวจด้วยอะไร`
 
+## 2026-12-13 · GitHub + CI เขียวครั้งแรก ✅
+- ✅ push ขึ้น https://github.com/jeerawat25477/markethub (Public) · CI run 49126456553 (`56ea100`): check, integration, e2e, docker api/worker/web ผ่านทั้งหมด · deploy ผ่านแบบข้าม (ยังไม่มี secret Coolify)
+- รอบแรก (`dd2ffd5`) image web ล้ม: `APP_URL` ว่างจาก repository variable ที่ยังไม่ตั้ง → แก้ `||` + เทสต์ `siteUrl` · ตรวจในเครื่องด้วย `docker build --build-arg APP_URL=` ก่อน push
+
 ## 2026-12-13 · ตรวจด้วยมือ 10 ข้อ (หมวด 13 ของ `docs/test-cases.md`) ✅
 - ✅ ผู้ใช้ตรวจเอง 01–07, 09, 10 พร้อมภาพใน `docs/test-evidence/` · ข้อ 08 (เปลี่ยนชื่อร้าน) ตรวจใน browser: เปลี่ยนเป็น ShopThai ใน `brand.ts` ไฟล์เดียว → header, footer, title, หน้า EN, อีเมลยืนยันเปลี่ยนครบ แล้วเปลี่ยนกลับ
 - ✅ แก้ 4 จุดที่พบ: กรอบ focus ของการ์ดสินค้าถูกตัด (`ring-inset`) · ชื่อร้านเขียนตายตัว 21 จุด → `{brand}` · "1 stars" → ICU plural · ชื่อแท็บค้างเมื่อค้นหาครั้งที่สอง (`DocumentTitle`)

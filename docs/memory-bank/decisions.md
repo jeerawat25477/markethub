@@ -329,3 +329,8 @@
 - **บริบท:** ผู้ใช้เลือก CI รัน unit + integration + E2E
 - **ตัดสินใจ:** `.github/workflows/ci.yml` มี job `check` (typecheck, lint, unit, build), `integration` (`infra:up` ด้วย compose เดิม + `test:integration`), `e2e` (compose `--profile app` + migrate/seed + Playwright, ล้มแล้วอัปโหลด `test-results` และ log) ทั้งสามขนานกัน · `docker` (push GHCR `latest` + `sha-<short>`) รอทั้งสาม และรันเฉพาะ push · `deploy` เรียก webhook ของ Coolify ถ้ามี secret · env ของ CI อยู่ใน `.env.ci` ที่ commit ได้ (ค่าทิ้งเท่านั้น) · build arg ของ web มาจาก repository variables
 - **ผล:** ยังไม่ได้รันบน GitHub จริง (ยังไม่มี remote)
+
+## ADR-061 · 2026-12-14 · ไม่ deploy ขึ้น production
+- **บริบท:** ผู้ใช้ถามพี่เลี้ยงเรื่อง deploy Coolify + R2 (ค้างจาก Phase 8)
+- **ตัดสินใจ:** พี่เลี้ยงตอบว่าทำถึงรันในเครื่อง (Docker) ก็พอ ไม่ต้อง deploy · ไม่ต้องใช้ R2 จริง ไม่ต้องตั้ง Coolify
+- **ผล:** Phase 8 ปิดได้ · `docs/deploy.md`, `docker-compose.prod.yml` และ job `deploy` ใน CI (ข้ามเองเมื่อไม่มี secret) เก็บไว้เป็นทางเลือกในอนาคต ไม่ต้องลบ · เดโมใช้ Docker dev stack ในเครื่อง
